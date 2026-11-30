@@ -1193,10 +1193,6 @@ function renderInfoTab(data, editable){
     }));
   });
   card4.appendChild(g4b);
-  const sub2b = document.createElement("div"); sub2b.className="subhead"; sub2b.textContent="Headcount Trend (Last 12 Months)"; card4.appendChild(sub2b);
-  const hcTrendWrap = document.createElement("div"); hcTrendWrap.className = "chart-wrap";
-  card4.appendChild(hcTrendWrap);
-  renderHeadcountTrend(hcTrendWrap, data.headcountByMonth || {});
   root.appendChild(card4);
 
   // WMS / customers
