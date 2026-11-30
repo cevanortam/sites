@@ -275,6 +275,48 @@
     font-size:15px;
   }
 
+  .month-select-wrap{
+    display:inline-flex;
+    align-items:center;
+    gap:10px;
+    background:#fff;
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:8px 14px;
+  }
+  .month-select-label{
+    font-size:12px;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:0.4px;
+    color:var(--text-muted);
+  }
+  .month-select{
+    padding:6px 10px;
+    border:1px solid var(--border);
+    border-radius:6px;
+    font-weight:600;
+    color:var(--navy-dark);
+  }
+  .chart-wrap{margin-top:4px;}
+  .chart-legend{
+    display:flex;
+    gap:18px;
+    flex-wrap:wrap;
+    margin-top:6px;
+  }
+  .chart-legend-item{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    font-size:12px;
+    color:var(--text-muted);
+  }
+  .chart-legend-item .swatch{
+    width:12px; height:12px;
+    border-radius:3px;
+    display:inline-block;
+  }
   .muted{color:var(--text-muted); font-size:13px;}
   .lock-note{
     display:flex;
@@ -463,8 +505,39 @@ function siteName(id){ const s = SITES.find(s=>s.id===id); return s ? s.name : i
 let currentUser = null;      // Firebase auth user
 let currentProfile = null;   // { email, status, role, site }
 let selectedSiteId = SITES[0].id;
-let siteDataCache = {};      // siteId -> { info, financial, foursquare }
+let siteDataCache = {};      // siteId -> { info, headcountByMonth, financialByMonth, foursquareByMonth }
 let siteListeners = {};      // siteId -> unsubscribe fn
+
+// Financial, Site Four Square, and Headcount (within Site Information) are all
+// tracked per calendar month so trends can be shown over time. Everything else
+// on the Site Information tab is a single current value with no history.
+let selectedMonthKey = monthKeyFromDate(new Date());
+
+function monthKeyFromDate(d){
+  return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0");
+}
+function monthLabel(key){
+  const [y,m] = key.split("-").map(Number);
+  return new Date(y, m-1, 1).toLocaleString('en-US', { month:'long', year:'numeric' });
+}
+function monthLabelShort(key){
+  const [y,m] = key.split("-").map(Number);
+  const d = new Date(y, m-1, 1);
+  return d.toLocaleString('en-US', { month:'short' }) + " '" + String(y).slice(2);
+}
+// Most recent month first
+function recentMonthKeys(n=24){
+  const out = [];
+  const now = new Date();
+  for(let i=0;i<n;i++){
+    out.push(monthKeyFromDate(new Date(now.getFullYear(), now.getMonth()-i, 1)));
+  }
+  return out;
+}
+// Oldest-to-newest, for charting
+function monthRangeAsc(n=12){
+  return recentMonthKeys(n).slice().reverse();
+}
 
 const el = (id) => document.getElementById(id);
 function showToast(msg, isError){
@@ -608,8 +681,6 @@ function emptySiteData(){
       mhe: [],                       // [{type, ownership}]
       automation: { enabled:"No", tools:"" },
       daysWithoutIncident:"",
-      standardHeadcount:{ leadership:"", fte:"", temp:"" },
-      peakHeadcount:{ leadership:"", fte:"", temp:"" },
       wmsOwner:"", wmsType:"",
       numCustomers:"",
       customers: [],                 // [string]
@@ -617,28 +688,41 @@ function emptySiteData(){
       contractType:"", contractExpiration:"",
       leaseOwner:"", leaseExpiration:""
     },
-    financial: {
-      netRevenueActual:"", netRevenueBudget:"",
-      grossMarginActual:"", grossMarginBudget:"", grossMarginPercent:"",
-      ytdGrossMarginActual:"", ytdGrossMarginBudget:"", ytdGrossMarginPercent:"",
-      keyFactors: [], strengths: [], opportunities: [], actions: []
-    },
-    foursquare: {
-      customerSatisfaction: [], associateNews: [], operations: [], safety: []
-    }
+    headcountByMonth: {},   // { "2026-11": emptyHeadcountRecord(), ... }
+    financialByMonth: {},   // { "2026-11": emptyFinancialRecord(), ... }
+    foursquareByMonth: {}   // { "2026-11": emptyFoursquareRecord(), ... }
   };
+}
+function emptyHeadcountRecord(){
+  return {
+    standard:{ leadership:"", fte:"", temp:"" },
+    peak:{ leadership:"", fte:"", temp:"" }
+  };
+}
+function emptyFinancialRecord(){
+  return {
+    netRevenueActual:"", netRevenueBudget:"",
+    grossMarginActual:"", grossMarginBudget:"", grossMarginPercent:"",
+    ytdGrossMarginActual:"", ytdGrossMarginBudget:"", ytdGrossMarginPercent:"",
+    keyFactors: [], strengths: [], opportunities: [], actions: []
+  };
+}
+function emptyFoursquareRecord(){
+  return { customerSatisfaction: [], associateNews: [], operations: [], safety: [] };
 }
 
 function attachAllSiteListeners(){
   SITES.forEach(s => {
     const r = ref(db, "sites/" + s.id);
     const unsub = onValue(r, (snap) => {
-      const val = snap.val();
-      siteDataCache[s.id] = val ? deepMerge(emptySiteData(), val) : emptySiteData();
+      const val = snap.val() || {};
+      siteDataCache[s.id] = {
+        info: deepMerge(emptySiteData().info, val.info || {}),
+        headcountByMonth: val.headcountByMonth || {},
+        financialByMonth: val.financialByMonth || {},
+        foursquareByMonth: val.foursquareByMonth || {}
+      };
       if(selectedSiteId === s.id) renderActiveTab();
-      if(document.getElementById("tab-admin") && !el("tab-admin").classList.contains("hidden")){
-        // no-op, admin panel doesn't need site data refresh
-      }
     });
     siteListeners[s.id] = unsub;
   });
@@ -689,9 +773,118 @@ function renderActiveTab(){
   el("lockNote").classList.toggle("hidden", editable);
   el("lockSiteName").textContent = siteName(selectedSiteId);
   const data = siteDataCache[selectedSiteId] || emptySiteData();
-  renderInfoTab(data.info, editable);
-  renderFinancialTab(data.financial, editable);
-  renderFourSquareTab(data.foursquare, editable);
+  renderInfoTab(data, editable);
+  renderFinancialTab(data, editable);
+  renderFourSquareTab(data, editable);
+}
+
+// Shared "Reporting Month" dropdown used by every monthly-tracked section
+// (Headcount, Financial, Site Four Square). Changing it anywhere re-renders
+// everything so all three stay in sync.
+function buildMonthSelector(){
+  const wrap = document.createElement("div");
+  wrap.className = "month-select-wrap";
+  const label = document.createElement("span");
+  label.className = "month-select-label";
+  label.textContent = "Reporting Month";
+  const sel = document.createElement("select");
+  sel.className = "month-select";
+  recentMonthKeys(24).forEach(k=>{
+    const opt = document.createElement("option");
+    opt.value = k; opt.textContent = monthLabel(k);
+    if(k === selectedMonthKey) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  sel.onchange = () => { selectedMonthKey = sel.value; renderActiveTab(); };
+  wrap.appendChild(label);
+  wrap.appendChild(sel);
+  return wrap;
+}
+
+// Minimal inline SVG line chart — no external library needed.
+// seriesList: [{ label, color, data:[{label, value|null}] }]
+function renderLineChart(container, seriesList, opts={}){
+  container.innerHTML = "";
+  const allVals = [];
+  seriesList.forEach(s => s.data.forEach(p => { if(p.value !== null && !isNaN(p.value)) allVals.push(p.value); }));
+  if(allVals.length === 0){
+    const none = document.createElement("div");
+    none.className = "muted";
+    none.textContent = opts.emptyText || "Not enough history yet to show a trend.";
+    container.appendChild(none);
+    return;
+  }
+  const width = opts.width || 640, height = opts.height || 200;
+  const padding = {top:16, right:16, bottom:26, left:50};
+  const plotW = width - padding.left - padding.right;
+  const plotH = height - padding.top - padding.bottom;
+  let minV = Math.min(0, ...allVals);
+  let maxV = Math.max(...allVals);
+  if(minV === maxV) maxV = minV + 1;
+  const yFor = (v) => padding.top + plotH - ((v - minV) / (maxV - minV)) * plotH;
+  const n = seriesList[0].data.length;
+  const xFor = (i) => padding.left + (n <= 1 ? plotW/2 : (i/(n-1)) * plotW);
+
+  let svg = `<svg viewBox="0 0 ${width} ${height}" width="100%" role="img" aria-label="Trend chart">`;
+  const gridCount = 4;
+  for(let g=0; g<=gridCount; g++){
+    const v = minV + (maxV-minV) * (g/gridCount);
+    const y = yFor(v);
+    svg += `<line x1="${padding.left}" y1="${y}" x2="${width-padding.right}" y2="${y}" stroke="#E4E9EE" stroke-width="1"/>`;
+    svg += `<text x="${padding.left-8}" y="${y+4}" font-size="10" fill="#5A6B78" text-anchor="end">${Math.round(v).toLocaleString()}</text>`;
+  }
+  seriesList[0].data.forEach((p,i)=>{
+    svg += `<text x="${xFor(i)}" y="${height-8}" font-size="10" fill="#5A6B78" text-anchor="middle">${p.label}</text>`;
+  });
+  seriesList.forEach(s=>{
+    const ptStr = s.data.map((p,i)=> (p.value===null||isNaN(p.value)) ? null : `${xFor(i)},${yFor(p.value)}`).filter(Boolean).join(" ");
+    svg += `<polyline points="${ptStr}" fill="none" stroke="${s.color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+    s.data.forEach((p,i)=>{
+      if(p.value===null||isNaN(p.value)) return;
+      svg += `<circle cx="${xFor(i)}" cy="${yFor(p.value)}" r="3" fill="${s.color}"/>`;
+    });
+  });
+  svg += `</svg>`;
+  const svgWrap = document.createElement("div");
+  svgWrap.innerHTML = svg;
+  container.appendChild(svgWrap);
+
+  const legend = document.createElement("div");
+  legend.className = "chart-legend";
+  seriesList.forEach(s=>{
+    const item = document.createElement("div");
+    item.className = "chart-legend-item";
+    item.innerHTML = `<span class="swatch" style="background:${s.color}"></span>${s.label}`;
+    legend.appendChild(item);
+  });
+  container.appendChild(legend);
+}
+
+function renderHeadcountTrend(container, headcountByMonth){
+  const keys = monthRangeAsc(12);
+  const totalFor = (rec, which) => {
+    const r = (rec && rec[which]) || null;
+    if(!r) return null;
+    if(r.leadership === "" && r.fte === "" && r.temp === "") return null;
+    return (parseFloat(r.leadership)||0) + (parseFloat(r.fte)||0) + (parseFloat(r.temp)||0);
+  };
+  const standard = keys.map(k => ({ label: monthLabelShort(k), value: totalFor(headcountByMonth[k], "standard") }));
+  const peak = keys.map(k => ({ label: monthLabelShort(k), value: totalFor(headcountByMonth[k], "peak") }));
+  renderLineChart(container, [
+    { label:"Standard Headcount (Total)", color:"#003057", data: standard },
+    { label:"Peak Headcount (Total)", color:"#C8102E", data: peak }
+  ], { height:190, emptyText:"No headcount history yet — once a month is saved, the trend will appear here." });
+}
+
+function renderRevenueTrend(container, financialByMonth){
+  const keys = monthRangeAsc(12);
+  const numOrNull = (v) => (v === "" || v === undefined || v === null) ? null : parseFloat(v);
+  const actual = keys.map(k => ({ label: monthLabelShort(k), value: numOrNull(financialByMonth[k] && financialByMonth[k].netRevenueActual) }));
+  const budget = keys.map(k => ({ label: monthLabelShort(k), value: numOrNull(financialByMonth[k] && financialByMonth[k].netRevenueBudget) }));
+  renderLineChart(container, [
+    { label:"Net Revenue – Actual", color:"#003057", data: actual },
+    { label:"Net Revenue – Budget", color:"#C8102E", data: budget }
+  ], { height:190, emptyText:"No financial history yet — once a month is saved, the trend will appear here." });
 }
 
 // ---------------------------------------------------------------
@@ -787,7 +980,8 @@ function buildItemList(container, items, editable, onChange){
 // ---------------------------------------------------------------
 // TAB: Site Information
 // ---------------------------------------------------------------
-function renderInfoTab(info, editable){
+function renderInfoTab(data, editable){
+  const info = data.info;
   const root = el("tab-info");
   root.innerHTML = "";
 
@@ -828,15 +1022,20 @@ function renderInfoTab(info, editable){
   card3.appendChild(grid3);
   root.appendChild(card3);
 
-  // Headcount
+  // Headcount — tracked monthly so trends can be shown over time
+  const hc = deepMerge(emptyHeadcountRecord(), (data.headcountByMonth && data.headcountByMonth[selectedMonthKey]) || {});
   const card4 = document.createElement("div");
   card4.className = "card";
-  card4.innerHTML = `<h3>Headcount</h3><div class="subhead">Standard Headcount</div>`;
+  const hc3h = document.createElement("h3"); hc3h.textContent = "Headcount"; card4.appendChild(hc3h);
+  const hcMonthRow = document.createElement("div"); hcMonthRow.style.marginBottom = "8px";
+  hcMonthRow.appendChild(buildMonthSelector());
+  card4.appendChild(hcMonthRow);
+  const sub1 = document.createElement("div"); sub1.className="subhead"; sub1.textContent="Standard Headcount"; card4.appendChild(sub1);
   const g4a = document.createElement("div"); g4a.className = "grid-3";
   ["leadership","fte","temp"].forEach((k,i)=>{
     const labels = ["Leadership","Blue Collar FTE","Blue Collar Temporary"];
-    g4a.appendChild(fieldOrReadonly(editable, labels[i], info.standardHeadcount?.[k], v=>{
-      const o = {...(info.standardHeadcount||{}), [k]:v}; debouncedSave("stdhc"+k,"info/standardHeadcount",o);
+    g4a.appendChild(fieldOrReadonly(editable, labels[i], hc.standard[k], v=>{
+      const o = {...hc.standard, [k]:v}; debouncedSave("stdhc"+k+selectedMonthKey,"headcountByMonth/"+selectedMonthKey+"/standard",o);
     }));
   });
   card4.appendChild(g4a);
@@ -845,11 +1044,15 @@ function renderInfoTab(info, editable){
   const g4b = document.createElement("div"); g4b.className = "grid-3";
   ["leadership","fte","temp"].forEach((k,i)=>{
     const labels = ["Leadership","Blue Collar FTE","Blue Collar Temporary"];
-    g4b.appendChild(fieldOrReadonly(editable, labels[i], info.peakHeadcount?.[k], v=>{
-      const o = {...(info.peakHeadcount||{}), [k]:v}; debouncedSave("pkhc"+k,"info/peakHeadcount",o);
+    g4b.appendChild(fieldOrReadonly(editable, labels[i], hc.peak[k], v=>{
+      const o = {...hc.peak, [k]:v}; debouncedSave("pkhc"+k+selectedMonthKey,"headcountByMonth/"+selectedMonthKey+"/peak",o);
     }));
   });
   card4.appendChild(g4b);
+  const sub2b = document.createElement("div"); sub2b.className="subhead"; sub2b.textContent="Headcount Trend (Last 12 Months)"; card4.appendChild(sub2b);
+  const hcTrendWrap = document.createElement("div"); hcTrendWrap.className = "chart-wrap";
+  card4.appendChild(hcTrendWrap);
+  renderHeadcountTrend(hcTrendWrap, data.headcountByMonth || {});
   root.appendChild(card4);
 
   // WMS / customers
@@ -973,16 +1176,30 @@ function renderKpiLinkRows(container, rows, editable){
 // ---------------------------------------------------------------
 // TAB: Financial
 // ---------------------------------------------------------------
-function renderFinancialTab(fin, editable){
+function renderFinancialTab(data, editable){
+  const fin = deepMerge(emptyFinancialRecord(), (data.financialByMonth && data.financialByMonth[selectedMonthKey]) || {});
+  const finPath = "financialByMonth/" + selectedMonthKey + "/";
   const root = el("tab-financial");
   root.innerHTML = "";
+
+  const monthRow = document.createElement("div"); monthRow.style.marginBottom = "4px";
+  monthRow.appendChild(buildMonthSelector());
+  root.appendChild(monthRow);
+
+  const trendCard = document.createElement("div");
+  trendCard.className = "card";
+  const trendH = document.createElement("h3"); trendH.textContent = "Net Revenue Trend (Last 12 Months)"; trendCard.appendChild(trendH);
+  const trendWrap = document.createElement("div"); trendWrap.className = "chart-wrap";
+  trendCard.appendChild(trendWrap);
+  renderRevenueTrend(trendWrap, data.financialByMonth || {});
+  root.appendChild(trendCard);
 
   const card1 = document.createElement("div");
   card1.className = "card";
   card1.innerHTML = `<h3>Net Revenue</h3>`;
   const g1 = document.createElement("div"); g1.className = "grid-3";
-  g1.appendChild(fieldOrReadonly(editable, "Net Revenue – Actual ($)", fin.netRevenueActual, v=>debouncedSave("nra","financial/netRevenueActual",v), "number"));
-  g1.appendChild(fieldOrReadonly(editable, "Net Revenue – Budget ($)", fin.netRevenueBudget, v=>debouncedSave("nrb","financial/netRevenueBudget",v), "number"));
+  g1.appendChild(fieldOrReadonly(editable, "Net Revenue – Actual ($)", fin.netRevenueActual, v=>debouncedSave("nra"+selectedMonthKey,finPath+"netRevenueActual",v), "number"));
+  g1.appendChild(fieldOrReadonly(editable, "Net Revenue – Budget ($)", fin.netRevenueBudget, v=>debouncedSave("nrb"+selectedMonthKey,finPath+"netRevenueBudget",v), "number"));
   const varianceWrap = document.createElement("div"); varianceWrap.className = "fitem";
   const vLabel = document.createElement("label"); vLabel.textContent = "Net Revenue Variance";
   varianceWrap.appendChild(vLabel);
@@ -1001,9 +1218,9 @@ function renderFinancialTab(fin, editable){
   card2.className = "card";
   card2.innerHTML = `<h3>Gross Margin</h3>`;
   const g2 = document.createElement("div"); g2.className = "grid-3";
-  g2.appendChild(fieldOrReadonly(editable, "Gross Margin ($)", fin.grossMarginActual, v=>debouncedSave("gma","financial/grossMarginActual",v), "number"));
-  g2.appendChild(fieldOrReadonly(editable, "Gross Margin Budget ($)", fin.grossMarginBudget, v=>debouncedSave("gmb","financial/grossMarginBudget",v), "number"));
-  g2.appendChild(fieldOrReadonly(editable, "Gross Margin (%)", fin.grossMarginPercent, v=>debouncedSave("gmp","financial/grossMarginPercent",v)));
+  g2.appendChild(fieldOrReadonly(editable, "Gross Margin ($)", fin.grossMarginActual, v=>debouncedSave("gma"+selectedMonthKey,finPath+"grossMarginActual",v), "number"));
+  g2.appendChild(fieldOrReadonly(editable, "Gross Margin Budget ($)", fin.grossMarginBudget, v=>debouncedSave("gmb"+selectedMonthKey,finPath+"grossMarginBudget",v), "number"));
+  g2.appendChild(fieldOrReadonly(editable, "Gross Margin (%)", fin.grossMarginPercent, v=>debouncedSave("gmp"+selectedMonthKey,finPath+"grossMarginPercent",v)));
   card2.appendChild(g2);
   root.appendChild(card2);
 
@@ -1011,9 +1228,9 @@ function renderFinancialTab(fin, editable){
   card3.className = "card";
   card3.innerHTML = `<h3>YTD Gross Margin</h3>`;
   const g3 = document.createElement("div"); g3.className = "grid-3";
-  g3.appendChild(fieldOrReadonly(editable, "YTD Gross Margin ($)", fin.ytdGrossMarginActual, v=>debouncedSave("ygma","financial/ytdGrossMarginActual",v), "number"));
-  g3.appendChild(fieldOrReadonly(editable, "YTD Gross Margin Budget ($)", fin.ytdGrossMarginBudget, v=>debouncedSave("ygmb","financial/ytdGrossMarginBudget",v), "number"));
-  g3.appendChild(fieldOrReadonly(editable, "YTD Gross Margin (%)", fin.ytdGrossMarginPercent, v=>debouncedSave("ygmp","financial/ytdGrossMarginPercent",v)));
+  g3.appendChild(fieldOrReadonly(editable, "YTD Gross Margin ($)", fin.ytdGrossMarginActual, v=>debouncedSave("ygma"+selectedMonthKey,finPath+"ytdGrossMarginActual",v), "number"));
+  g3.appendChild(fieldOrReadonly(editable, "YTD Gross Margin Budget ($)", fin.ytdGrossMarginBudget, v=>debouncedSave("ygmb"+selectedMonthKey,finPath+"ytdGrossMarginBudget",v), "number"));
+  g3.appendChild(fieldOrReadonly(editable, "YTD Gross Margin (%)", fin.ytdGrossMarginPercent, v=>debouncedSave("ygmp"+selectedMonthKey,finPath+"ytdGrossMarginPercent",v)));
   card3.appendChild(g3);
   root.appendChild(card3);
 
@@ -1029,15 +1246,22 @@ function renderFinancialTab(fin, editable){
   const ac = document.createElement("div"); buildItemList(ac, fin.actions||[], editable, v=>saveFinList("actions", v)); card4.appendChild(ac);
   root.appendChild(card4);
 
-  function saveFinList(key, v){ set(ref(db,"sites/"+selectedSiteId+"/financial/"+key), v).then(()=>showToast("Saved")); }
+  function saveFinList(key, v){ set(ref(db,"sites/"+selectedSiteId+"/"+finPath+key), v).then(()=>showToast("Saved")); }
 }
 
 // ---------------------------------------------------------------
 // TAB: Site Four Square
 // ---------------------------------------------------------------
-function renderFourSquareTab(fs, editable){
+function renderFourSquareTab(data, editable){
+  const fs = deepMerge(emptyFoursquareRecord(), (data.foursquareByMonth && data.foursquareByMonth[selectedMonthKey]) || {});
+  const fsPath = "foursquareByMonth/" + selectedMonthKey + "/";
   const root = el("tab-foursquare");
   root.innerHTML = "";
+
+  const monthRow = document.createElement("div"); monthRow.style.marginBottom = "14px";
+  monthRow.appendChild(buildMonthSelector());
+  root.appendChild(monthRow);
+
   const grid = document.createElement("div");
   grid.className = "foursquare-grid";
 
@@ -1052,7 +1276,7 @@ function renderFourSquareTab(fs, editable){
     const h = document.createElement("h4"); h.textContent = c.title; cell.appendChild(h);
     const listWrap = document.createElement("div");
     buildItemList(listWrap, fs[c.key] || [], editable, v=>{
-      set(ref(db,"sites/"+selectedSiteId+"/foursquare/"+c.key), v).then(()=>showToast("Saved"));
+      set(ref(db,"sites/"+selectedSiteId+"/"+fsPath+c.key), v).then(()=>showToast("Saved"));
     });
     cell.appendChild(listWrap);
     grid.appendChild(cell);
