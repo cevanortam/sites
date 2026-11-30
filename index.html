@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Southern Region Leadership Hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#003057;
+    --navy-dark:#00204E;
+    --red:#C8102E;
+    --gray-bg:#F4F6F8;
+    --card-bg:#FFFFFF;
+    --border:#DCE2E8;
+    --text:#1C2B36;
+    --text-muted:#5A6B78;
+    --green:#1E7A34;
+    --green-bg:#E6F4EA;
+    --red-bg:#FBE7EA;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:'Barlow', Arial, sans-serif;
+    background:var(--gray-bg);
+    color:var(--text);
+  }
+  h1,h2,h3,h4,.brand-font{
+    font-family:'Barlow Condensed', Arial, sans-serif;
+    font-weight:600;
+  }
+  button{
+    font-family:inherit;
+    cursor:pointer;
+  }
+  input, select, textarea{
+    font-family:inherit;
+    font-size:14px;
+  }
+  /* ---------- Header ---------- */
+  header{
+    background:var(--navy-dark);
+    color:#fff;
+    padding:14px 24px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:12px;
+  }
+  header .title{
+    font-size:24px;
+    letter-spacing:0.5px;
+  }
+  header .title span{color:var(--red);}
+  .header-right{
+    display:flex;
+    align-items:center;
+    gap:14px;
+    flex-wrap:wrap;
+  }
+  .site-select{
+    padding:8px 12px;
+    border-radius:6px;
+    border:1px solid #2b4a73;
+    background:#0b3a6b;
+    color:#fff;
+    min-width:220px;
+  }
+  .user-chip{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-size:13px;
+  }
+  .badge{
+    background:var(--red);
+    color:#fff;
+    padding:3px 9px;
+    border-radius:12px;
+    font-size:11px;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:0.5px;
+  }
+  .btn{
+    border:none;
+    padding:9px 16px;
+    border-radius:6px;
+    font-weight:600;
+    font-size:14px;
+  }
+  .btn-primary{background:var(--red); color:#fff;}
+  .btn-primary:hover{background:#a80d26;}
+  .btn-secondary{background:#fff; color:var(--navy); border:1px solid var(--border);}
+  .btn-secondary:hover{background:#eef1f4;}
+  .btn-ghost{background:transparent; color:#fff; border:1px solid rgba(255,255,255,0.4);}
+  .btn-ghost:hover{background:rgba(255,255,255,0.12);}
+  .btn-sm{padding:5px 10px; font-size:12px; border-radius:5px;}
+  .btn-danger{background:var(--red-bg); color:var(--red); border:1px solid #f1c2cb;}
+
+  /* ---------- Layout ---------- */
+  main{max-width:1180px; margin:0 auto; padding:24px;}
+  .hidden{display:none !important;}
+
+  /* ---------- Auth screens ---------- */
+  .auth-wrap{
+    max-width:420px;
+    margin:60px auto;
+    background:var(--card-bg);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:32px;
+    box-shadow:0 2px 10px rgba(0,0,0,0.05);
+  }
+  .auth-wrap h2{margin-top:0; color:var(--navy-dark);}
+  .field{margin-bottom:14px;}
+  .field label{display:block; font-size:13px; font-weight:600; margin-bottom:5px; color:var(--text-muted);}
+  .field input, .field select{
+    width:100%;
+    padding:10px 12px;
+    border:1px solid var(--border);
+    border-radius:6px;
+  }
+  .auth-switch{text-align:center; margin-top:16px; font-size:13px;}
+  .auth-switch a{color:var(--navy); cursor:pointer; font-weight:600;}
+  .form-msg{
+    font-size:13px;
+    padding:10px 12px;
+    border-radius:6px;
+    margin-bottom:14px;
+  }
+  .form-msg.error{background:var(--red-bg); color:var(--red);}
+  .form-msg.ok{background:var(--green-bg); color:var(--green);}
+  .pending-box{
+    max-width:480px;
+    margin:80px auto;
+    text-align:center;
+    background:#fff;
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:36px;
+  }
+  .pending-box h2{color:var(--navy-dark);}
+
+  /* ---------- Tabs ---------- */
+  .tabs{
+    display:flex;
+    gap:4px;
+    border-bottom:2px solid var(--border);
+    margin-bottom:22px;
+    flex-wrap:wrap;
+  }
+  .tab-btn{
+    background:transparent;
+    border:none;
+    padding:12px 18px;
+    font-size:15px;
+    font-weight:600;
+    color:var(--text-muted);
+    border-bottom:3px solid transparent;
+    margin-bottom:-2px;
+  }
+  .tab-btn.active{
+    color:var(--navy-dark);
+    border-bottom-color:var(--red);
+  }
+
+  /* ---------- Cards / sections ---------- */
+  .card{
+    background:var(--card-bg);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:20px 22px;
+    margin-bottom:20px;
+  }
+  .card h3{
+    margin:0 0 16px 0;
+    color:var(--navy-dark);
+    font-size:19px;
+    border-bottom:1px solid var(--border);
+    padding-bottom:10px;
+  }
+  .grid-2{display:grid; grid-template-columns:1fr 1fr; gap:16px;}
+  .grid-3{display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px;}
+  @media (max-width:720px){ .grid-2,.grid-3{grid-template-columns:1fr;} }
+
+  .fitem label{
+    display:block;
+    font-size:12px;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:0.4px;
+    color:var(--text-muted);
+    margin-bottom:5px;
+  }
+  .fitem input, .fitem select, .fitem textarea{
+    width:100%;
+    padding:8px 10px;
+    border:1px solid var(--border);
+    border-radius:6px;
+    background:#fff;
+  }
+  .fitem textarea{resize:vertical; min-height:60px;}
+  .fitem .readonly-val{
+    padding:8px 10px;
+    min-height:20px;
+    font-size:14px;
+  }
+  .subhead{
+    font-weight:700;
+    color:var(--navy);
+    margin:18px 0 8px 0;
+    font-size:14px;
+    text-transform:uppercase;
+    letter-spacing:0.3px;
+  }
+
+  /* repeatable rows */
+  .rep-row{
+    display:flex;
+    gap:8px;
+    align-items:center;
+    margin-bottom:8px;
+  }
+  .rep-row input, .rep-row select{flex:1;}
+  .rep-add{margin-top:4px;}
+
+  /* simple item lists (bullets) */
+  .item-list{list-style:none; margin:0; padding:0;}
+  .item-list li{
+    display:flex;
+    align-items:flex-start;
+    gap:8px;
+    padding:8px 0;
+    border-bottom:1px solid #eef1f4;
+  }
+  .item-list li:last-child{border-bottom:none;}
+  .item-list .bullet{color:var(--red); font-weight:700; margin-top:2px;}
+  .item-list .item-text{flex:1; font-size:14px; line-height:1.4;}
+  .item-list input.item-edit{flex:1; padding:7px 9px; border:1px solid var(--border); border-radius:6px;}
+
+  /* variance */
+  .variance-box{
+    display:inline-block;
+    padding:10px 16px;
+    border-radius:8px;
+    font-weight:700;
+    font-size:18px;
+  }
+  .variance-pos{background:var(--green-bg); color:var(--green);}
+  .variance-neg{background:var(--red-bg); color:var(--red);}
+
+  /* four square */
+  .foursquare-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:18px;
+  }
+  @media (max-width:720px){ .foursquare-grid{grid-template-columns:1fr;} }
+  .fs-cell{
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:16px 18px;
+    background:#fff;
+  }
+  .fs-cell h4{
+    margin:0 0 10px 0;
+    color:#fff;
+    background:var(--navy);
+    padding:8px 12px;
+    border-radius:6px;
+    font-size:15px;
+  }
+
+  .muted{color:var(--text-muted); font-size:13px;}
+  .lock-note{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:#FFF6E0;
+    border:1px solid #F0DDA3;
+    color:#7A5E00;
+    padding:10px 14px;
+    border-radius:8px;
+    font-size:13px;
+    margin-bottom:18px;
+  }
+  .save-bar{
+    position:sticky;
+    bottom:0;
+    background:#fff;
+    border-top:1px solid var(--border);
+    padding:12px 0;
+    margin-top:10px;
+    display:flex;
+    justify-content:flex-end;
+    gap:10px;
+  }
+  .toast{
+    position:fixed;
+    top:16px; right:16px;
+    background:var(--navy-dark);
+    color:#fff;
+    padding:12px 18px;
+    border-radius:8px;
+    font-size:14px;
+    z-index:999;
+    box-shadow:0 4px 14px rgba(0,0,0,0.2);
+  }
+  .toast.error{background:var(--red);}
+
+  /* admin */
+  .admin-table{width:100%; border-collapse:collapse; font-size:14px;}
+  .admin-table th, .admin-table td{
+    text-align:left;
+    padding:9px 10px;
+    border-bottom:1px solid var(--border);
+  }
+  .admin-table th{color:var(--text-muted); text-transform:uppercase; font-size:11px; letter-spacing:0.4px;}
+  .pill{
+    display:inline-block;
+    padding:3px 9px;
+    border-radius:10px;
+    font-size:11px;
+    font-weight:700;
+    text-transform:uppercase;
+  }
+  .pill-pending{background:#FFF6E0; color:#7A5E00;}
+  .pill-approved{background:var(--green-bg); color:var(--green);}
+  .pill-admin{background:var(--navy); color:#fff;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title">Southern Region <span>Leadership Hub</span></div>
+  <div class="header-right hidden" id="headerControls">
+    <select id="siteSelect" class="site-select"></select>
+    <div class="user-chip">
+      <span id="userEmailLabel"></span>
+      <span class="badge" id="roleBadge"></span>
+    </div>
+    <button class="btn btn-ghost btn-sm" id="logoutBtn">Log Out</button>
+  </div>
+</header>
+
+<main>
+
+  <!-- ===================== AUTH: LOGIN ===================== -->
+  <div id="loginScreen" class="auth-wrap hidden">
+    <h2>Log In</h2>
+    <div id="loginMsg"></div>
+    <div class="field">
+      <label>Email</label>
+      <input type="email" id="loginEmail" autocomplete="username" />
+    </div>
+    <div class="field">
+      <label>Password</label>
+      <input type="password" id="loginPassword" autocomplete="current-password" />
+    </div>
+    <button class="btn btn-primary" style="width:100%" id="loginBtn">Log In</button>
+    <div class="auth-switch">Need an account? <a id="toSignup">Request access</a></div>
+  </div>
+
+  <!-- ===================== AUTH: SIGNUP ===================== -->
+  <div id="signupScreen" class="auth-wrap hidden">
+    <h2>Request Access</h2>
+    <div id="signupMsg"></div>
+    <div class="field">
+      <label>Work Email</label>
+      <input type="email" id="signupEmail" autocomplete="username" />
+    </div>
+    <div class="field">
+      <label>Password</label>
+      <input type="password" id="signupPassword" autocomplete="new-password" />
+    </div>
+    <div class="field">
+      <label>Confirm Password</label>
+      <input type="password" id="signupPassword2" autocomplete="new-password" />
+    </div>
+    <div class="field">
+      <label>Which site are you requesting access for?</label>
+      <select id="signupSite"></select>
+    </div>
+    <button class="btn btn-primary" style="width:100%" id="signupBtn">Submit Request</button>
+    <div class="auth-switch">Already have an account? <a id="toLogin">Log in</a></div>
+  </div>
+
+  <!-- ===================== PENDING APPROVAL ===================== -->
+  <div id="pendingScreen" class="pending-box hidden">
+    <h2>Request Submitted</h2>
+    <p class="muted">Your account has been created and is waiting on approval from a regional admin. You'll be able to sign in normally once approved. Check back shortly, or contact your regional admin.</p>
+    <button class="btn btn-secondary" id="pendingLogoutBtn" style="margin-top:10px;">Log Out</button>
+  </div>
+
+  <!-- ===================== MAIN APP ===================== -->
+  <div id="app" class="hidden">
+    <div class="tabs" id="tabBar">
+      <button class="tab-btn active" data-tab="info">Site Information</button>
+      <button class="tab-btn" data-tab="financial">Financial</button>
+      <button class="tab-btn" data-tab="foursquare">Site Four Square</button>
+      <button class="tab-btn hidden" data-tab="admin" id="adminTabBtn">Admin</button>
+    </div>
+
+    <div id="lockNote" class="lock-note hidden">
+      🔒 You're viewing <strong id="lockSiteName"></strong> in read-only mode. You can only edit the site you're assigned to.
+    </div>
+
+    <div id="tab-info" class="tab-panel"></div>
+    <div id="tab-financial" class="tab-panel hidden"></div>
+    <div id="tab-foursquare" class="tab-panel hidden"></div>
+    <div id="tab-admin" class="tab-panel hidden"></div>
+  </div>
+
+</main>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+  onAuthStateChanged, signOut
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+  getDatabase, ref, get, set, update, onValue, remove
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+// ---------------------------------------------------------------
+// Firebase config
+// ---------------------------------------------------------------
+const firebaseConfig = {
+  apiKey: "AIzaSyDnGhcGVl93oduF_scl9jSQGfMMbkuvW78",
+  authDomain: "site-info-acb8a.firebaseapp.com",
+  databaseURL: "https://site-info-acb8a-default-rtdb.firebaseio.com",
+  projectId: "site-info-acb8a",
+  storageBucket: "site-info-acb8a.firebasestorage.app",
+  messagingSenderId: "979069558580",
+  appId: "1:979069558580:web:bf612df04166db0872cf61"
+};
+const fbApp = initializeApp(firebaseConfig);
+const auth = getAuth(fbApp);
+const db = getDatabase(fbApp);
+
+// ---------------------------------------------------------------
+// Site list (edit this array to add/remove sites)
+// ---------------------------------------------------------------
+const SITES = [
+  { id: "millington-tn",  name: "Millington, TN" },
+  { id: "memphis-tn",     name: "Memphis, TN" },
+  { id: "whitsett-nc",    name: "Whitsett, NC" },
+  { id: "cornelia-ga",    name: "Cornelia, GA" },
+  { id: "mcdonough-ga",   name: "McDonough, GA" },
+  { id: "hebron-ky",      name: "Hebron, KY" },
+  { id: "miami-fl",       name: "Miami, FL" }
+];
+function siteName(id){ const s = SITES.find(s=>s.id===id); return s ? s.name : id; }
+
+// ---------------------------------------------------------------
+// State
+// ---------------------------------------------------------------
+let currentUser = null;      // Firebase auth user
+let currentProfile = null;   // { email, status, role, site }
+let selectedSiteId = SITES[0].id;
+let siteDataCache = {};      // siteId -> { info, financial, foursquare }
+let siteListeners = {};      // siteId -> unsubscribe fn
+
+const el = (id) => document.getElementById(id);
+function showToast(msg, isError){
+  const t = document.createElement("div");
+  t.className = "toast" + (isError ? " error" : "");
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(), 3200);
+}
+
+// ---------------------------------------------------------------
+// Screen switching
+// ---------------------------------------------------------------
+function showScreen(name){
+  ["loginScreen","signupScreen","pendingScreen","app"].forEach(id=>{
+    el(id).classList.toggle("hidden", id !== name);
+  });
+  el("headerControls").classList.toggle("hidden", name !== "app");
+}
+
+el("toSignup").onclick = () => { showScreen("signupScreen"); populateSignupSites(); };
+el("toLogin").onclick = () => showScreen("loginScreen");
+
+function populateSignupSites(){
+  el("signupSite").innerHTML = SITES.map(s=>`<option value="${s.id}">${s.name}</option>`).join("");
+}
+
+// ---------------------------------------------------------------
+// Auth actions
+// ---------------------------------------------------------------
+el("loginBtn").onclick = async () => {
+  const email = el("loginEmail").value.trim();
+  const pw = el("loginPassword").value;
+  el("loginMsg").innerHTML = "";
+  if(!email || !pw){ el("loginMsg").innerHTML = msgBox("Enter your email and password.", true); return; }
+  try{
+    await signInWithEmailAndPassword(auth, email, pw);
+  }catch(e){
+    el("loginMsg").innerHTML = msgBox(friendlyAuthError(e), true);
+  }
+};
+
+el("signupBtn").onclick = async () => {
+  const email = el("signupEmail").value.trim();
+  const pw = el("signupPassword").value;
+  const pw2 = el("signupPassword2").value;
+  const site = el("signupSite").value;
+  el("signupMsg").innerHTML = "";
+  if(!email || !pw){ el("signupMsg").innerHTML = msgBox("Enter an email and password.", true); return; }
+  if(pw.length < 6){ el("signupMsg").innerHTML = msgBox("Password must be at least 6 characters.", true); return; }
+  if(pw !== pw2){ el("signupMsg").innerHTML = msgBox("Passwords do not match.", true); return; }
+  try{
+    const cred = await createUserWithEmailAndPassword(auth, email, pw);
+    // Create the pending profile. Security rules only allow this exact
+    // shape on first write (status:pending, role:site) — see database.rules.json
+    await set(ref(db, "users/" + cred.user.uid), {
+      email: email,
+      status: "pending",
+      role: "site",
+      site: site,
+      requestedAt: Date.now()
+    });
+    // onAuthStateChanged will pick this up and route to the pending screen
+  }catch(e){
+    el("signupMsg").innerHTML = msgBox(friendlyAuthError(e), true);
+  }
+};
+
+el("logoutBtn").onclick = () => signOut(auth);
+el("pendingLogoutBtn").onclick = () => signOut(auth);
+
+function msgBox(text, isError){
+  return `<div class="form-msg ${isError?'error':'ok'}">${text}</div>`;
+}
+function friendlyAuthError(e){
+  const code = e.code || "";
+  if(code.includes("email-already-in-use")) return "That email already has an account. Try logging in instead.";
+  if(code.includes("invalid-email")) return "That email address doesn't look right.";
+  if(code.includes("weak-password")) return "Password must be at least 6 characters.";
+  if(code.includes("user-not-found") || code.includes("wrong-password") || code.includes("invalid-credential")) return "Incorrect email or password.";
+  return "Something went wrong (" + code + ").";
+}
+
+// ---------------------------------------------------------------
+// Auth state / profile routing
+// ---------------------------------------------------------------
+onAuthStateChanged(auth, async (user) => {
+  teardownSiteListeners();
+  if(!user){
+    currentUser = null; currentProfile = null;
+    showScreen("loginScreen");
+    return;
+  }
+  currentUser = user;
+  const snap = await get(ref(db, "users/" + user.uid));
+  currentProfile = snap.exists() ? snap.val() : null;
+
+  if(!currentProfile){
+    // Shouldn't normally happen, but handle gracefully
+    showScreen("pendingScreen");
+    return;
+  }
+  if(currentProfile.status !== "approved"){
+    showScreen("pendingScreen");
+    return;
+  }
+  // Approved — launch the app
+  el("userEmailLabel").textContent = currentProfile.email;
+  el("roleBadge").textContent = currentProfile.role === "admin" ? "Admin" : siteName(currentProfile.site);
+  el("adminTabBtn").classList.toggle("hidden", currentProfile.role !== "admin");
+  selectedSiteId = currentProfile.role === "admin" ? SITES[0].id : (currentProfile.site || SITES[0].id);
+  populateSiteSelect();
+  showScreen("app");
+  attachAllSiteListeners();
+  renderActiveTab();
+  if(currentProfile.role === "admin") loadAdminPanel();
+});
+
+function populateSiteSelect(){
+  el("siteSelect").innerHTML = SITES.map(s=>`<option value="${s.id}">${s.name}</option>`).join("");
+  el("siteSelect").value = selectedSiteId;
+}
+el("siteSelect").onchange = (e) => {
+  selectedSiteId = e.target.value;
+  renderActiveTab();
+};
+
+function canEditSite(siteId){
+  if(!currentProfile) return false;
+  if(currentProfile.role === "admin") return true;
+  return currentProfile.site === siteId;
+}
+
+// ---------------------------------------------------------------
+// Realtime data wiring
+// ---------------------------------------------------------------
+function emptySiteData(){
+  return {
+    info: {
+      address:"", bu:"", sqft:"", dockDoors:"",
+      mhe: [],                       // [{type, ownership}]
+      automation: { enabled:"No", tools:"" },
+      daysWithoutIncident:"",
+      standardHeadcount:{ leadership:"", fte:"", temp:"" },
+      peakHeadcount:{ leadership:"", fte:"", temp:"" },
+      wmsOwner:"", wmsType:"",
+      numCustomers:"",
+      customers: [],                 // [string]
+      kpiLinks: [],                  // [{customer, url}]
+      contractType:"", contractExpiration:"",
+      leaseOwner:"", leaseExpiration:""
+    },
+    financial: {
+      netRevenueActual:"", netRevenueBudget:"",
+      grossMarginActual:"", grossMarginBudget:"", grossMarginPercent:"",
+      ytdGrossMarginActual:"", ytdGrossMarginBudget:"", ytdGrossMarginPercent:"",
+      keyFactors: [], strengths: [], opportunities: [], actions: []
+    },
+    foursquare: {
+      customerSatisfaction: [], associateNews: [], operations: [], safety: []
+    }
+  };
+}
+
+function attachAllSiteListeners(){
+  SITES.forEach(s => {
+    const r = ref(db, "sites/" + s.id);
+    const unsub = onValue(r, (snap) => {
+      const val = snap.val();
+      siteDataCache[s.id] = val ? deepMerge(emptySiteData(), val) : emptySiteData();
+      if(selectedSiteId === s.id) renderActiveTab();
+      if(document.getElementById("tab-admin") && !el("tab-admin").classList.contains("hidden")){
+        // no-op, admin panel doesn't need site data refresh
+      }
+    });
+    siteListeners[s.id] = unsub;
+  });
+}
+function teardownSiteListeners(){
+  Object.values(siteListeners).forEach(unsub => { try{ unsub(); }catch(e){} });
+  siteListeners = {};
+  siteDataCache = {};
+}
+function deepMerge(base, override){
+  if(Array.isArray(base)) return Array.isArray(override) ? override : base;
+  if(typeof base === "object" && base !== null){
+    const out = {...base};
+    for(const k in base){
+      out[k] = (override && override[k] !== undefined) ? deepMerge(base[k], override[k]) : base[k];
+    }
+    return out;
+  }
+  return (override !== undefined && override !== null) ? override : base;
+}
+
+// debounce text saves so we aren't writing on every keystroke
+const debounceTimers = {};
+function debouncedSave(key, path, value, delay=600){
+  clearTimeout(debounceTimers[key]);
+  debounceTimers[key] = setTimeout(()=>{
+    set(ref(db, "sites/" + selectedSiteId + "/" + path), value)
+      .then(()=> showToast("Saved"))
+      .catch(e => showToast("Save failed: " + e.message, true));
+  }, delay);
+}
+
+// ---------------------------------------------------------------
+// Tabs
+// ---------------------------------------------------------------
+document.querySelectorAll(".tab-btn").forEach(btn=>{
+  btn.onclick = () => {
+    document.querySelectorAll(".tab-btn").forEach(b=>b.classList.remove("active"));
+    btn.classList.add("active");
+    document.querySelectorAll(".tab-panel").forEach(p=>p.classList.add("hidden"));
+    el("tab-" + btn.dataset.tab).classList.remove("hidden");
+    if(btn.dataset.tab === "admin") loadAdminPanel();
+  };
+});
+
+function renderActiveTab(){
+  const editable = canEditSite(selectedSiteId);
+  el("lockNote").classList.toggle("hidden", editable);
+  el("lockSiteName").textContent = siteName(selectedSiteId);
+  const data = siteDataCache[selectedSiteId] || emptySiteData();
+  renderInfoTab(data.info, editable);
+  renderFinancialTab(data.financial, editable);
+  renderFourSquareTab(data.foursquare, editable);
+}
+
+// ---------------------------------------------------------------
+// Reusable field builders
+// ---------------------------------------------------------------
+function fieldInput(labelText, value, onInput, type="text"){
+  const wrap = document.createElement("div");
+  wrap.className = "fitem";
+  const label = document.createElement("label");
+  label.textContent = labelText;
+  wrap.appendChild(label);
+  const input = document.createElement("input");
+  input.type = type;
+  input.value = value ?? "";
+  input.oninput = () => onInput(input.value);
+  wrap.appendChild(input);
+  return wrap;
+}
+function fieldReadonly(labelText, value){
+  const wrap = document.createElement("div");
+  wrap.className = "fitem";
+  const label = document.createElement("label");
+  label.textContent = labelText;
+  wrap.appendChild(label);
+  const val = document.createElement("div");
+  val.className = "readonly-val";
+  val.textContent = value || "—";
+  wrap.appendChild(val);
+  return wrap;
+}
+function fieldSelect(labelText, value, options, onChange){
+  const wrap = document.createElement("div");
+  wrap.className = "fitem";
+  const label = document.createElement("label");
+  label.textContent = labelText;
+  wrap.appendChild(label);
+  const sel = document.createElement("select");
+  options.forEach(o=>{
+    const opt = document.createElement("option");
+    opt.value = o; opt.textContent = o;
+    if(o === value) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  sel.onchange = () => onChange(sel.value);
+  wrap.appendChild(sel);
+  return wrap;
+}
+function fieldOrReadonly(editable, labelText, value, onInput, type="text"){
+  return editable ? fieldInput(labelText, value, onInput, type) : fieldReadonly(labelText, value);
+}
+
+// Editable bullet list (key factors, strengths, customers, 4-square items, etc.)
+function buildItemList(container, items, editable, onChange){
+  container.innerHTML = "";
+  const ul = document.createElement("ul");
+  ul.className = "item-list";
+  (items || []).forEach((text, idx) => {
+    const li = document.createElement("li");
+    if(editable){
+      const input = document.createElement("input");
+      input.className = "item-edit";
+      input.value = text;
+      input.oninput = () => { const copy=[...items]; copy[idx]=input.value; onChange(copy); };
+      const del = document.createElement("button");
+      del.className = "btn btn-danger btn-sm";
+      del.textContent = "Remove";
+      del.onclick = () => { const copy=[...items]; copy.splice(idx,1); onChange(copy); };
+      li.appendChild(input);
+      li.appendChild(del);
+    } else {
+      const bullet = document.createElement("span");
+      bullet.className = "bullet"; bullet.textContent = "•";
+      const span = document.createElement("span");
+      span.className = "item-text"; span.textContent = text;
+      li.appendChild(bullet); li.appendChild(span);
+    }
+    ul.appendChild(li);
+  });
+  container.appendChild(ul);
+  if(editable){
+    const addBtn = document.createElement("button");
+    addBtn.className = "btn btn-secondary btn-sm rep-add";
+    addBtn.textContent = "+ Add Item";
+    addBtn.onclick = () => { const copy=[...(items||[]), ""]; onChange(copy); };
+    container.appendChild(addBtn);
+  } else if(!items || items.length === 0){
+    const none = document.createElement("div");
+    none.className = "muted"; none.textContent = "Nothing listed yet.";
+    container.appendChild(none);
+  }
+}
+
+// ---------------------------------------------------------------
+// TAB: Site Information
+// ---------------------------------------------------------------
+function renderInfoTab(info, editable){
+  const root = el("tab-info");
+  root.innerHTML = "";
+
+  const card1 = document.createElement("div");
+  card1.className = "card";
+  card1.innerHTML = `<h3>Site Overview</h3>`;
+  const grid1 = document.createElement("div"); grid1.className = "grid-2";
+  grid1.appendChild(fieldOrReadonly(editable, "Site Address", info.address, v=>debouncedSave("addr","info/address",v)));
+  grid1.appendChild(fieldOrReadonly(editable, "Business Unit (BU)", info.bu, v=>debouncedSave("bu","info/bu",v)));
+  grid1.appendChild(fieldOrReadonly(editable, "Square Footage", info.sqft, v=>debouncedSave("sqft","info/sqft",v)));
+  grid1.appendChild(fieldOrReadonly(editable, "Number of Dock Doors", info.dockDoors, v=>debouncedSave("dock","info/dockDoors",v)));
+  grid1.appendChild(fieldOrReadonly(editable, "Days Without Safety Incident", info.daysWithoutIncident, v=>debouncedSave("dwsi","info/daysWithoutIncident",v)));
+  card1.appendChild(grid1);
+  root.appendChild(card1);
+
+  // MHE
+  const card2 = document.createElement("div");
+  card2.className = "card";
+  card2.innerHTML = `<h3>Material Handling Equipment (MHE)</h3>`;
+  const mheWrap = document.createElement("div");
+  renderMheRows(mheWrap, info.mhe || [], editable);
+  card2.appendChild(mheWrap);
+  root.appendChild(card2);
+
+  // Automation
+  const card3 = document.createElement("div");
+  card3.className = "card";
+  card3.innerHTML = `<h3>Automation</h3>`;
+  const grid3 = document.createElement("div"); grid3.className = "grid-2";
+  grid3.appendChild(editable
+    ? fieldSelect("Automation in Use?", info.automation?.enabled || "No", ["Yes","No"], v=>{
+        const a = {...(info.automation||{}), enabled:v}; debouncedSave("autoEn","info/automation",a,0);
+      })
+    : fieldReadonly("Automation in Use?", info.automation?.enabled));
+  grid3.appendChild(fieldOrReadonly(editable, "Describe Tools (Locus, AGVs, etc.)", info.automation?.tools, v=>{
+    const a = {...(info.automation||{}), tools:v}; debouncedSave("autoTools","info/automation",a);
+  }));
+  card3.appendChild(grid3);
+  root.appendChild(card3);
+
+  // Headcount
+  const card4 = document.createElement("div");
+  card4.className = "card";
+  card4.innerHTML = `<h3>Headcount</h3><div class="subhead">Standard Headcount</div>`;
+  const g4a = document.createElement("div"); g4a.className = "grid-3";
+  ["leadership","fte","temp"].forEach((k,i)=>{
+    const labels = ["Leadership","Blue Collar FTE","Blue Collar Temporary"];
+    g4a.appendChild(fieldOrReadonly(editable, labels[i], info.standardHeadcount?.[k], v=>{
+      const o = {...(info.standardHeadcount||{}), [k]:v}; debouncedSave("stdhc"+k,"info/standardHeadcount",o);
+    }));
+  });
+  card4.appendChild(g4a);
+  const sub2 = document.createElement("div"); sub2.className="subhead"; sub2.textContent="Peak Headcount";
+  card4.appendChild(sub2);
+  const g4b = document.createElement("div"); g4b.className = "grid-3";
+  ["leadership","fte","temp"].forEach((k,i)=>{
+    const labels = ["Leadership","Blue Collar FTE","Blue Collar Temporary"];
+    g4b.appendChild(fieldOrReadonly(editable, labels[i], info.peakHeadcount?.[k], v=>{
+      const o = {...(info.peakHeadcount||{}), [k]:v}; debouncedSave("pkhc"+k,"info/peakHeadcount",o);
+    }));
+  });
+  card4.appendChild(g4b);
+  root.appendChild(card4);
+
+  // WMS / customers
+  const card5 = document.createElement("div");
+  card5.className = "card";
+  card5.innerHTML = `<h3>Systems & Customers</h3>`;
+  const g5 = document.createElement("div"); g5.className = "grid-2";
+  g5.appendChild(fieldOrReadonly(editable, "WMS Owner", info.wmsOwner, v=>debouncedSave("wmsOwner","info/wmsOwner",v)));
+  g5.appendChild(fieldOrReadonly(editable, "WMS Type", info.wmsType, v=>debouncedSave("wmsType","info/wmsType",v)));
+  g5.appendChild(fieldOrReadonly(editable, "Number of Customers", info.numCustomers, v=>debouncedSave("numCust","info/numCustomers",v)));
+  card5.appendChild(g5);
+
+  const sub3 = document.createElement("div"); sub3.className="subhead"; sub3.textContent="Customer Companies";
+  card5.appendChild(sub3);
+  const custWrap = document.createElement("div");
+  buildItemList(custWrap, info.customers || [], editable, (v)=> set(ref(db,"sites/"+selectedSiteId+"/info/customers"), v).then(()=>showToast("Saved")));
+  card5.appendChild(custWrap);
+
+  const sub4 = document.createElement("div"); sub4.className="subhead"; sub4.textContent="Links to KPI Information (per customer)";
+  card5.appendChild(sub4);
+  const kpiWrap = document.createElement("div");
+  renderKpiLinkRows(kpiWrap, info.kpiLinks || [], editable);
+  card5.appendChild(kpiWrap);
+  root.appendChild(card5);
+
+  // Contract / lease
+  const card6 = document.createElement("div");
+  card6.className = "card";
+  card6.innerHTML = `<h3>Contract & Lease</h3>`;
+  const g6 = document.createElement("div"); g6.className = "grid-2";
+  g6.appendChild(fieldOrReadonly(editable, "Contract Type", info.contractType, v=>debouncedSave("ctype","info/contractType",v)));
+  g6.appendChild(fieldOrReadonly(editable, "Contract Expiration Date", info.contractExpiration, v=>debouncedSave("cexp","info/contractExpiration",v), editable?"date":"text"));
+  g6.appendChild(editable
+    ? fieldSelect("Building Lease Owner", info.leaseOwner || "CEVA", ["CEVA","Customer"], v=>debouncedSave("lowner","info/leaseOwner",v,0))
+    : fieldReadonly("Building Lease Owner", info.leaseOwner));
+  g6.appendChild(fieldOrReadonly(editable, "Building Lease Expiration Date", info.leaseExpiration, v=>debouncedSave("lexp","info/leaseExpiration",v), editable?"date":"text"));
+  card6.appendChild(g6);
+  root.appendChild(card6);
+}
+
+function renderMheRows(container, rows, editable){
+  container.innerHTML = "";
+  rows.forEach((row, idx) => {
+    const r = document.createElement("div"); r.className = "rep-row";
+    const typeInput = document.createElement("input");
+    typeInput.placeholder = "Equipment type (e.g. Forklift, Reach Truck)";
+    typeInput.value = row.type || "";
+    typeInput.disabled = !editable;
+    typeInput.oninput = () => { rows[idx] = {...rows[idx], type: typeInput.value}; saveMhe(rows); };
+    const ownSel = document.createElement("select");
+    ["Rented","Leased","Owned"].forEach(o=>{
+      const opt = document.createElement("option"); opt.value=o; opt.textContent=o;
+      if((row.ownership||"Owned")===o) opt.selected = true;
+      ownSel.appendChild(opt);
+    });
+    ownSel.disabled = !editable;
+    ownSel.onchange = () => { rows[idx] = {...rows[idx], ownership: ownSel.value}; saveMhe(rows); };
+    r.appendChild(typeInput); r.appendChild(ownSel);
+    if(editable){
+      const del = document.createElement("button");
+      del.className = "btn btn-danger btn-sm"; del.textContent = "Remove";
+      del.onclick = () => { rows.splice(idx,1); saveMhe(rows); };
+      r.appendChild(del);
+    }
+    container.appendChild(r);
+  });
+  if(editable){
+    const addBtn = document.createElement("button");
+    addBtn.className = "btn btn-secondary btn-sm rep-add";
+    addBtn.textContent = "+ Add Equipment Type";
+    addBtn.onclick = () => { rows.push({type:"",ownership:"Owned"}); saveMhe(rows); };
+    container.appendChild(addBtn);
+  } else if(rows.length===0){
+    const none = document.createElement("div"); none.className="muted"; none.textContent="None listed.";
+    container.appendChild(none);
+  }
+  function saveMhe(v){ set(ref(db,"sites/"+selectedSiteId+"/info/mhe"), v).then(()=>showToast("Saved")); }
+}
+
+function renderKpiLinkRows(container, rows, editable){
+  container.innerHTML = "";
+  rows.forEach((row, idx) => {
+    const r = document.createElement("div"); r.className = "rep-row";
+    const custInput = document.createElement("input");
+    custInput.placeholder = "Customer name";
+    custInput.value = row.customer || "";
+    custInput.disabled = !editable;
+    custInput.oninput = () => { rows[idx] = {...rows[idx], customer: custInput.value}; saveKpi(rows); };
+    const urlInput = document.createElement("input");
+    urlInput.placeholder = "https://... link to KPI dashboard";
+    urlInput.value = row.url || "";
+    urlInput.disabled = !editable;
+    urlInput.oninput = () => { rows[idx] = {...rows[idx], url: urlInput.value}; saveKpi(rows); };
+    r.appendChild(custInput); r.appendChild(urlInput);
+    if(editable){
+      const del = document.createElement("button");
+      del.className = "btn btn-danger btn-sm"; del.textContent = "Remove";
+      del.onclick = () => { rows.splice(idx,1); saveKpi(rows); };
+      r.appendChild(del);
+    } else if(row.url){
+      const link = document.createElement("a");
+      link.href = row.url; link.target = "_blank"; link.textContent = "Open ↗";
+      link.style.flex = "0 0 auto";
+      r.appendChild(link);
+    }
+    container.appendChild(r);
+  });
+  if(editable){
+    const addBtn = document.createElement("button");
+    addBtn.className = "btn btn-secondary btn-sm rep-add";
+    addBtn.textContent = "+ Add KPI Link";
+    addBtn.onclick = () => { rows.push({customer:"",url:""}); saveKpi(rows); };
+    container.appendChild(addBtn);
+  } else if(rows.length===0){
+    const none = document.createElement("div"); none.className="muted"; none.textContent="None listed.";
+    container.appendChild(none);
+  }
+  function saveKpi(v){ set(ref(db,"sites/"+selectedSiteId+"/info/kpiLinks"), v).then(()=>showToast("Saved")); }
+}
+
+// ---------------------------------------------------------------
+// TAB: Financial
+// ---------------------------------------------------------------
+function renderFinancialTab(fin, editable){
+  const root = el("tab-financial");
+  root.innerHTML = "";
+
+  const card1 = document.createElement("div");
+  card1.className = "card";
+  card1.innerHTML = `<h3>Net Revenue</h3>`;
+  const g1 = document.createElement("div"); g1.className = "grid-3";
+  g1.appendChild(fieldOrReadonly(editable, "Net Revenue – Actual ($)", fin.netRevenueActual, v=>debouncedSave("nra","financial/netRevenueActual",v), "number"));
+  g1.appendChild(fieldOrReadonly(editable, "Net Revenue – Budget ($)", fin.netRevenueBudget, v=>debouncedSave("nrb","financial/netRevenueBudget",v), "number"));
+  const varianceWrap = document.createElement("div"); varianceWrap.className = "fitem";
+  const vLabel = document.createElement("label"); vLabel.textContent = "Net Revenue Variance";
+  varianceWrap.appendChild(vLabel);
+  const actual = parseFloat(fin.netRevenueActual) || 0;
+  const budget = parseFloat(fin.netRevenueBudget) || 0;
+  const variance = actual - budget;
+  const vBox = document.createElement("div");
+  vBox.className = "variance-box " + (variance >= 0 ? "variance-pos" : "variance-neg");
+  vBox.textContent = (variance >= 0 ? "+" : "") + variance.toLocaleString(undefined,{style:"currency",currency:"USD"});
+  varianceWrap.appendChild(vBox);
+  g1.appendChild(varianceWrap);
+  card1.appendChild(g1);
+  root.appendChild(card1);
+
+  const card2 = document.createElement("div");
+  card2.className = "card";
+  card2.innerHTML = `<h3>Gross Margin</h3>`;
+  const g2 = document.createElement("div"); g2.className = "grid-3";
+  g2.appendChild(fieldOrReadonly(editable, "Gross Margin ($)", fin.grossMarginActual, v=>debouncedSave("gma","financial/grossMarginActual",v), "number"));
+  g2.appendChild(fieldOrReadonly(editable, "Gross Margin Budget ($)", fin.grossMarginBudget, v=>debouncedSave("gmb","financial/grossMarginBudget",v), "number"));
+  g2.appendChild(fieldOrReadonly(editable, "Gross Margin (%)", fin.grossMarginPercent, v=>debouncedSave("gmp","financial/grossMarginPercent",v)));
+  card2.appendChild(g2);
+  root.appendChild(card2);
+
+  const card3 = document.createElement("div");
+  card3.className = "card";
+  card3.innerHTML = `<h3>YTD Gross Margin</h3>`;
+  const g3 = document.createElement("div"); g3.className = "grid-3";
+  g3.appendChild(fieldOrReadonly(editable, "YTD Gross Margin ($)", fin.ytdGrossMarginActual, v=>debouncedSave("ygma","financial/ytdGrossMarginActual",v), "number"));
+  g3.appendChild(fieldOrReadonly(editable, "YTD Gross Margin Budget ($)", fin.ytdGrossMarginBudget, v=>debouncedSave("ygmb","financial/ytdGrossMarginBudget",v), "number"));
+  g3.appendChild(fieldOrReadonly(editable, "YTD Gross Margin (%)", fin.ytdGrossMarginPercent, v=>debouncedSave("ygmp","financial/ytdGrossMarginPercent",v)));
+  card3.appendChild(g3);
+  root.appendChild(card3);
+
+  const card4 = document.createElement("div");
+  card4.className = "card";
+  card4.innerHTML = `<h3>Narrative</h3><div class="subhead">Key Contributing Factors</div>`;
+  const kf = document.createElement("div"); buildItemList(kf, fin.keyFactors||[], editable, v=>saveFinList("keyFactors", v)); card4.appendChild(kf);
+  const s1 = document.createElement("div"); s1.className="subhead"; s1.textContent="Strengths"; card4.appendChild(s1);
+  const st = document.createElement("div"); buildItemList(st, fin.strengths||[], editable, v=>saveFinList("strengths", v)); card4.appendChild(st);
+  const s2 = document.createElement("div"); s2.className="subhead"; s2.textContent="Opportunities"; card4.appendChild(s2);
+  const op = document.createElement("div"); buildItemList(op, fin.opportunities||[], editable, v=>saveFinList("opportunities", v)); card4.appendChild(op);
+  const s3 = document.createElement("div"); s3.className="subhead"; s3.textContent="Actions"; card4.appendChild(s3);
+  const ac = document.createElement("div"); buildItemList(ac, fin.actions||[], editable, v=>saveFinList("actions", v)); card4.appendChild(ac);
+  root.appendChild(card4);
+
+  function saveFinList(key, v){ set(ref(db,"sites/"+selectedSiteId+"/financial/"+key), v).then(()=>showToast("Saved")); }
+}
+
+// ---------------------------------------------------------------
+// TAB: Site Four Square
+// ---------------------------------------------------------------
+function renderFourSquareTab(fs, editable){
+  const root = el("tab-foursquare");
+  root.innerHTML = "";
+  const grid = document.createElement("div");
+  grid.className = "foursquare-grid";
+
+  const cells = [
+    { key:"customerSatisfaction", title:"Customer Satisfaction" },
+    { key:"associateNews", title:"Associate News" },
+    { key:"operations", title:"Operations" },
+    { key:"safety", title:"Safety" }
+  ];
+  cells.forEach(c=>{
+    const cell = document.createElement("div"); cell.className = "fs-cell";
+    const h = document.createElement("h4"); h.textContent = c.title; cell.appendChild(h);
+    const listWrap = document.createElement("div");
+    buildItemList(listWrap, fs[c.key] || [], editable, v=>{
+      set(ref(db,"sites/"+selectedSiteId+"/foursquare/"+c.key), v).then(()=>showToast("Saved"));
+    });
+    cell.appendChild(listWrap);
+    grid.appendChild(cell);
+  });
+  root.appendChild(grid);
+}
+
+// ---------------------------------------------------------------
+// TAB: Admin (approve signups, manage roles)
+// ---------------------------------------------------------------
+function loadAdminPanel(){
+  if(!currentProfile || currentProfile.role !== "admin") return;
+  const root = el("tab-admin");
+  root.innerHTML = `<div class="card"><h3>Loading users…</h3></div>`;
+  get(ref(db, "users")).then(snap => {
+    const users = snap.val() || {};
+    root.innerHTML = "";
+
+    const pendingCard = document.createElement("div");
+    pendingCard.className = "card";
+    pendingCard.innerHTML = `<h3>Pending Requests</h3>`;
+    const pendingEntries = Object.entries(users).filter(([uid,u]) => u.status === "pending");
+    if(pendingEntries.length === 0){
+      const none = document.createElement("div"); none.className="muted"; none.textContent="No pending requests.";
+      pendingCard.appendChild(none);
+    } else {
+      const table = document.createElement("table"); table.className = "admin-table";
+      table.innerHTML = `<thead><tr><th>Email</th><th>Requested Site</th><th>Requested</th><th>Assign Site</th><th></th></tr></thead>`;
+      const tbody = document.createElement("tbody");
+      pendingEntries.forEach(([uid,u])=>{
+        const tr = document.createElement("tr");
+        const siteSel = document.createElement("select");
+        SITES.forEach(s=>{
+          const opt = document.createElement("option"); opt.value=s.id; opt.textContent=s.name;
+          if(s.id === u.site) opt.selected = true;
+          siteSel.appendChild(opt);
+        });
+        tr.innerHTML = `<td>${u.email}</td><td>${siteName(u.site)}</td><td>${u.requestedAt ? new Date(u.requestedAt).toLocaleDateString() : "—"}</td>`;
+        const siteTd = document.createElement("td"); siteTd.appendChild(siteSel); tr.appendChild(siteTd);
+        const actionTd = document.createElement("td");
+        const approveBtn = document.createElement("button");
+        approveBtn.className = "btn btn-primary btn-sm"; approveBtn.textContent = "Approve";
+        approveBtn.onclick = () => {
+          update(ref(db, "users/" + uid), { status:"approved", role:"site", site: siteSel.value })
+            .then(()=>{ showToast("Approved " + u.email); loadAdminPanel(); })
+            .catch(e=>showToast("Failed: " + e.message, true));
+        };
+        const denyBtn = document.createElement("button");
+        denyBtn.className = "btn btn-danger btn-sm"; denyBtn.style.marginLeft="6px"; denyBtn.textContent = "Deny";
+        denyBtn.onclick = () => {
+          if(!confirm("Deny and remove this request for " + u.email + "?")) return;
+          remove(ref(db, "users/" + uid))
+            .then(()=>{ showToast("Request denied"); loadAdminPanel(); })
+            .catch(e=>showToast("Failed: " + e.message, true));
+        };
+        actionTd.appendChild(approveBtn); actionTd.appendChild(denyBtn);
+        tr.appendChild(actionTd);
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+      pendingCard.appendChild(table);
+    }
+    root.appendChild(pendingCard);
+
+    const approvedCard = document.createElement("div");
+    approvedCard.className = "card";
+    approvedCard.innerHTML = `<h3>Approved Users</h3>`;
+    const approvedEntries = Object.entries(users).filter(([uid,u]) => u.status === "approved");
+    const table2 = document.createElement("table"); table2.className = "admin-table";
+    table2.innerHTML = `<thead><tr><th>Email</th><th>Role</th><th>Assigned Site</th><th></th></tr></thead>`;
+    const tbody2 = document.createElement("tbody");
+    approvedEntries.forEach(([uid,u])=>{
+      const tr = document.createElement("tr");
+      const roleChip = u.role === "admin" ? `<span class="pill pill-admin">Admin</span>` : `<span class="pill pill-approved">Site User</span>`;
+      const siteSel = document.createElement("select");
+      SITES.forEach(s=>{
+        const opt = document.createElement("option"); opt.value=s.id; opt.textContent=s.name;
+        if(s.id === u.site) opt.selected = true;
+        siteSel.appendChild(opt);
+      });
+      siteSel.disabled = u.role === "admin";
+      siteSel.onchange = () => {
+        update(ref(db,"users/"+uid), { site: siteSel.value }).then(()=>showToast("Updated"));
+      };
+      tr.innerHTML = `<td>${u.email}</td><td>${roleChip}</td>`;
+      const siteTd = document.createElement("td"); siteTd.appendChild(siteSel); tr.appendChild(siteTd);
+      const actionTd = document.createElement("td");
+      if(uid !== currentUser.uid){
+        const toggleBtn = document.createElement("button");
+        toggleBtn.className = "btn btn-secondary btn-sm";
+        toggleBtn.textContent = u.role === "admin" ? "Make Site User" : "Make Admin";
+        toggleBtn.onclick = () => {
+          update(ref(db,"users/"+uid), { role: u.role === "admin" ? "site" : "admin" })
+            .then(()=>{ showToast("Updated"); loadAdminPanel(); });
+        };
+        actionTd.appendChild(toggleBtn);
+      } else {
+        actionTd.innerHTML = `<span class="muted">You</span>`;
+      }
+      tr.appendChild(actionTd);
+      tbody2.appendChild(tr);
+    });
+    table2.appendChild(tbody2);
+    approvedCard.appendChild(table2);
+    root.appendChild(approvedCard);
+  });
+}
+
+// initial screen
+showScreen("loginScreen");
+</script>
+</body>
+</html>
