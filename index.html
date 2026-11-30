@@ -728,6 +728,40 @@ function emptyFoursquareRecord(){
   return { customerSatisfaction: [], associateNews: [], operations: [], safety: [] };
 }
 
+// Every keystroke eventually round-trips through Firebase (debouncedSave ->
+// set() -> this listener fires with the new value -> tab re-renders). The
+// re-render rebuilds the DOM from scratch, which would otherwise yank focus
+// out of whatever box you're still typing in. Capture which field (and
+// cursor position) was focused right before the rebuild, then restore it
+// right after.
+function captureFocus(){
+  const a = document.activeElement;
+  if(!a || !["INPUT","TEXTAREA","SELECT"].includes(a.tagName)) return null;
+  const panel = a.closest(".tab-panel");
+  if(!panel) return null;
+  const all = Array.from(panel.querySelectorAll("input, textarea, select"));
+  const idx = all.indexOf(a);
+  if(idx === -1) return null;
+  return {
+    panelId: panel.id,
+    idx,
+    selStart: (typeof a.selectionStart === "number") ? a.selectionStart : null,
+    selEnd: (typeof a.selectionEnd === "number") ? a.selectionEnd : null
+  };
+}
+function restoreFocus(info){
+  if(!info) return;
+  const panel = document.getElementById(info.panelId);
+  if(!panel) return;
+  const all = Array.from(panel.querySelectorAll("input, textarea, select"));
+  const target = all[info.idx];
+  if(!target) return;
+  target.focus();
+  if(info.selStart != null && typeof target.setSelectionRange === "function"){
+    try{ target.setSelectionRange(info.selStart, info.selEnd); }catch(e){}
+  }
+}
+
 function attachAllSiteListeners(){
   SITES.forEach(s => {
     const r = ref(db, "sites/" + s.id);
@@ -739,8 +773,10 @@ function attachAllSiteListeners(){
         financialByMonth: val.financialByMonth || {},
         foursquareByMonth: val.foursquareByMonth || {}
       };
+      const focusInfo = captureFocus();
       if(selectedSiteId === s.id) renderActiveTab();
       renderOverviewTab();
+      restoreFocus(focusInfo);
     });
     siteListeners[s.id] = unsub;
   });
