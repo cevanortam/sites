@@ -1141,6 +1141,49 @@ function fieldOrReadonly(editable, labelText, value, onInput, type="text"){
   return editable ? fieldInput(labelText, value, onInput, type) : fieldReadonly(labelText, value);
 }
 
+function formatCurrencyDisplay(value){
+  if(value === "" || value === null || value === undefined) return "";
+  const n = parseFloat(value);
+  if(isNaN(n)) return "";
+  return n.toLocaleString(undefined, { style:"currency", currency:"USD", maximumFractionDigits:2 });
+}
+function formatPercentDisplay(value){
+  if(value === "" || value === null || value === undefined) return "";
+  const n = parseFloat(value);
+  if(isNaN(n)) return "";
+  return n.toLocaleString(undefined, { maximumFractionDigits:2 }) + "%";
+}
+// A number field that displays with a $ sign + comma separators (or a %
+// sign) when not focused, but shows the plain digits while being edited so
+// typing isn't fighting the formatting. Stores a plain numeric string.
+function fieldFormattedNumber(labelText, value, onChange, editable, formatFn){
+  const wrap = document.createElement("div");
+  wrap.className = "fitem";
+  const label = document.createElement("label");
+  label.textContent = labelText;
+  wrap.appendChild(label);
+  if(!editable){
+    const val = document.createElement("div");
+    val.className = "readonly-val";
+    val.textContent = formatFn(value) || "—";
+    wrap.appendChild(val);
+    return wrap;
+  }
+  let raw = (value === undefined || value === null) ? "" : String(value);
+  const input = document.createElement("input");
+  input.type = "text";
+  input.inputMode = "decimal";
+  input.value = formatFn(raw);
+  input.addEventListener("focus", () => { input.value = raw; });
+  input.addEventListener("input", () => {
+    raw = input.value.replace(/[^0-9.\-]/g, "");
+    onChange(raw);
+  });
+  input.addEventListener("blur", () => { input.value = formatFn(raw); });
+  wrap.appendChild(input);
+  return wrap;
+}
+
 // Editable bullet list (key factors, strengths, customers, 4-square items, etc.)
 function buildItemList(container, items, editable, onChange){
   container.innerHTML = "";
@@ -1275,7 +1318,7 @@ function renderOverviewTab(){
     tr.innerHTML = `
       <td><strong>${s.name}</strong></td>
       <td>${varianceCell}</td>
-      <td>${fin.grossMarginPercent ? fin.grossMarginPercent + "%" : '<span class="muted">—</span>'}</td>
+      <td>${fin.grossMarginPercent !== "" ? formatPercentDisplay(fin.grossMarginPercent) : '<span class="muted">—</span>'}</td>
       <td>${hasHc ? stdTotal : '<span class="muted">—</span>'}</td>
       <td>${hasHc ? peakTotal : '<span class="muted">—</span>'}</td>
       <td>${d.info.daysWithoutIncident || '<span class="muted">—</span>'}</td>
@@ -1514,8 +1557,8 @@ function renderFinancialTab(data, editable){
   card1.className = "card";
   card1.innerHTML = `<h3>Net Revenue</h3>`;
   const g1 = document.createElement("div"); g1.className = "grid-3";
-  g1.appendChild(fieldOrReadonly(editable, "Net Revenue – Actual ($)", fin.netRevenueActual, v=>debouncedSave("nra"+selectedMonthKey,finPath+"netRevenueActual",v), "number"));
-  g1.appendChild(fieldOrReadonly(editable, "Net Revenue – Budget ($)", fin.netRevenueBudget, v=>debouncedSave("nrb"+selectedMonthKey,finPath+"netRevenueBudget",v), "number"));
+  g1.appendChild(fieldFormattedNumber("Net Revenue – Actual ($)", fin.netRevenueActual, v=>debouncedSave("nra"+selectedMonthKey,finPath+"netRevenueActual",v), editable, formatCurrencyDisplay));
+  g1.appendChild(fieldFormattedNumber("Net Revenue – Budget ($)", fin.netRevenueBudget, v=>debouncedSave("nrb"+selectedMonthKey,finPath+"netRevenueBudget",v), editable, formatCurrencyDisplay));
   const varianceWrap = document.createElement("div"); varianceWrap.className = "fitem";
   const vLabel = document.createElement("label"); vLabel.textContent = "Net Revenue Variance";
   varianceWrap.appendChild(vLabel);
@@ -1534,9 +1577,9 @@ function renderFinancialTab(data, editable){
   card2.className = "card";
   card2.innerHTML = `<h3>Gross Margin</h3>`;
   const g2 = document.createElement("div"); g2.className = "grid-3";
-  g2.appendChild(fieldOrReadonly(editable, "Gross Margin ($)", fin.grossMarginActual, v=>debouncedSave("gma"+selectedMonthKey,finPath+"grossMarginActual",v), "number"));
-  g2.appendChild(fieldOrReadonly(editable, "Gross Margin Budget ($)", fin.grossMarginBudget, v=>debouncedSave("gmb"+selectedMonthKey,finPath+"grossMarginBudget",v), "number"));
-  g2.appendChild(fieldOrReadonly(editable, "Gross Margin (%)", fin.grossMarginPercent, v=>debouncedSave("gmp"+selectedMonthKey,finPath+"grossMarginPercent",v)));
+  g2.appendChild(fieldFormattedNumber("Gross Margin ($)", fin.grossMarginActual, v=>debouncedSave("gma"+selectedMonthKey,finPath+"grossMarginActual",v), editable, formatCurrencyDisplay));
+  g2.appendChild(fieldFormattedNumber("Gross Margin Budget ($)", fin.grossMarginBudget, v=>debouncedSave("gmb"+selectedMonthKey,finPath+"grossMarginBudget",v), editable, formatCurrencyDisplay));
+  g2.appendChild(fieldFormattedNumber("Gross Margin (%)", fin.grossMarginPercent, v=>debouncedSave("gmp"+selectedMonthKey,finPath+"grossMarginPercent",v), editable, formatPercentDisplay));
   card2.appendChild(g2);
   root.appendChild(card2);
 
@@ -1544,9 +1587,9 @@ function renderFinancialTab(data, editable){
   card3.className = "card";
   card3.innerHTML = `<h3>YTD Gross Margin</h3>`;
   const g3 = document.createElement("div"); g3.className = "grid-3";
-  g3.appendChild(fieldOrReadonly(editable, "YTD Gross Margin ($)", fin.ytdGrossMarginActual, v=>debouncedSave("ygma"+selectedMonthKey,finPath+"ytdGrossMarginActual",v), "number"));
-  g3.appendChild(fieldOrReadonly(editable, "YTD Gross Margin Budget ($)", fin.ytdGrossMarginBudget, v=>debouncedSave("ygmb"+selectedMonthKey,finPath+"ytdGrossMarginBudget",v), "number"));
-  g3.appendChild(fieldOrReadonly(editable, "YTD Gross Margin (%)", fin.ytdGrossMarginPercent, v=>debouncedSave("ygmp"+selectedMonthKey,finPath+"ytdGrossMarginPercent",v)));
+  g3.appendChild(fieldFormattedNumber("YTD Gross Margin ($)", fin.ytdGrossMarginActual, v=>debouncedSave("ygma"+selectedMonthKey,finPath+"ytdGrossMarginActual",v), editable, formatCurrencyDisplay));
+  g3.appendChild(fieldFormattedNumber("YTD Gross Margin Budget ($)", fin.ytdGrossMarginBudget, v=>debouncedSave("ygmb"+selectedMonthKey,finPath+"ytdGrossMarginBudget",v), editable, formatCurrencyDisplay));
+  g3.appendChild(fieldFormattedNumber("YTD Gross Margin (%)", fin.ytdGrossMarginPercent, v=>debouncedSave("ygmp"+selectedMonthKey,finPath+"ytdGrossMarginPercent",v), editable, formatPercentDisplay));
   card3.appendChild(g3);
   root.appendChild(card3);
 
