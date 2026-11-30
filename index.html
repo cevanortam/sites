@@ -527,7 +527,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
-  onAuthStateChanged, signOut
+  onAuthStateChanged, signOut, deleteUser
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   getDatabase, ref, get, set, update, onValue, remove
@@ -578,6 +578,9 @@ let siteListeners = {};      // siteId -> unsubscribe fn
 let selectedMonthKey = monthKeyFromDate(new Date());
 // When true, an admin is browsing the tool as a regular (non-admin) user would see it.
 let previewingAsVisitor = false;
+// When true, the signup flow is explicitly driving which screen is shown and
+// onAuthStateChanged's own routing should stand aside.
+let suppressAutoRoute = false;
 
 function monthKeyFromDate(d){
   return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0");
@@ -635,7 +638,7 @@ function populateSignupSites(){
 // Auth actions
 // ---------------------------------------------------------------
 el("loginBtn").onclick = async () => {
-  const email = el("loginEmail").value.trim();
+  const email = el("loginEmail").value.trim().toLowerCase();
   const pw = el("loginPassword").value;
   el("loginMsg").innerHTML = "";
   if(!email || !pw){ el("loginMsg").innerHTML = msgBox("Enter your email and password.", true); return; }
@@ -647,7 +650,11 @@ el("loginBtn").onclick = async () => {
 };
 
 el("signupBtn").onclick = async () => {
-  const email = el("signupEmail").value.trim();
+  // Normalize to lowercase: Firebase Auth's token always carries a lowercase
+  // email claim, and the security rules compare the profile's stored email
+  // against that claim exactly. A mixed-case email here would make that
+  // comparison fail and silently block the write below.
+  const email = el("signupEmail").value.trim().toLowerCase();
   const pw = el("signupPassword").value;
   const pw2 = el("signupPassword2").value;
   const site = el("signupSite").value;
@@ -655,8 +662,22 @@ el("signupBtn").onclick = async () => {
   if(!email || !pw){ el("signupMsg").innerHTML = msgBox("Enter an email and password.", true); return; }
   if(pw.length < 6){ el("signupMsg").innerHTML = msgBox("Password must be at least 6 characters.", true); return; }
   if(pw !== pw2){ el("signupMsg").innerHTML = msgBox("Passwords do not match.", true); return; }
+
+  // Creating the auth account signs the person in immediately, which would
+  // normally trigger onAuthStateChanged's own screen routing. Suppress that
+  // here so WE control what's shown — otherwise a failed database write
+  // below could still land on "Request Submitted" with nothing actually saved.
+  suppressAutoRoute = true;
+  let cred;
   try{
-    const cred = await createUserWithEmailAndPassword(auth, email, pw);
+    cred = await createUserWithEmailAndPassword(auth, email, pw);
+  }catch(e){
+    suppressAutoRoute = false;
+    el("signupMsg").innerHTML = msgBox(friendlyAuthError(e), true);
+    return;
+  }
+
+  try{
     // Create the pending profile. Security rules only allow this exact
     // shape on first write (status:pending, role:site) — see database.rules.json
     await set(ref(db, "users/" + cred.user.uid), {
@@ -666,9 +687,23 @@ el("signupBtn").onclick = async () => {
       site: site,
       requestedAt: Date.now()
     });
-    // onAuthStateChanged will pick this up and route to the pending screen
+    currentUser = cred.user;
+    showScreen("pendingScreen");
   }catch(e){
-    el("signupMsg").innerHTML = msgBox(friendlyAuthError(e), true);
+    // The login exists but the access request couldn't be saved — most
+    // likely the Realtime Database rules aren't published, or this project
+    // isn't the one the rules were published to. Don't leave an orphaned
+    // login with no request behind it; roll it back so the person can retry.
+    try{ await deleteUser(cred.user); }catch(delErr){ /* best effort */ }
+    try{ await signOut(auth); }catch(soErr){ /* best effort */ }
+    el("signupMsg").innerHTML = msgBox(
+      "Your account was created, but the access request couldn't be saved (" +
+      (e.code || e.message || "unknown error") +
+      "). Nothing was submitted — please try again. If this keeps happening, double-check that the Realtime Database security rules (database.rules.json) are published in the Firebase console.",
+      true
+    );
+  } finally {
+    suppressAutoRoute = false;
   }
 };
 
@@ -692,6 +727,12 @@ function friendlyAuthError(e){
 // ---------------------------------------------------------------
 onAuthStateChanged(auth, async (user) => {
   teardownSiteListeners();
+  if(suppressAutoRoute){
+    // The signup flow is explicitly in control of the screen right now —
+    // just track the user, don't re-route out from under it.
+    currentUser = user;
+    return;
+  }
   if(!user){
     currentUser = null; currentProfile = null;
     previewingAsVisitor = false;
