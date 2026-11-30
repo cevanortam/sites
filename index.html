@@ -55,6 +55,17 @@
     letter-spacing:0.5px;
   }
   header .title span{color:var(--red);}
+  .header-left{
+    display:flex;
+    align-items:center;
+    gap:16px;
+  }
+  .ceva-logo{
+    height:34px;
+    width:auto;
+    display:block;
+  }
+  @media (max-width:560px){ .ceva-logo{height:26px;} }
   .header-right{
     display:flex;
     align-items:center;
@@ -378,7 +389,10 @@
 <body>
 
 <header>
-  <div class="title">Southern Region <span>Leadership Hub</span></div>
+  <div class="header-left">
+    <img src="https://www.cevalogistics.com/public-cdn/images-spx/x_large_picture/CEVA_WhiteRed.png" alt="CEVA Logistics" class="ceva-logo" />
+    <div class="title">Southern Region <span>Leadership Hub</span></div>
+  </div>
   <div class="header-right hidden" id="headerControls">
     <select id="siteSelect" class="site-select"></select>
     <div class="user-chip">
@@ -441,7 +455,8 @@
   <!-- ===================== MAIN APP ===================== -->
   <div id="app" class="hidden">
     <div class="tabs" id="tabBar">
-      <button class="tab-btn active" data-tab="info">Site Information</button>
+      <button class="tab-btn active" data-tab="overview">Regional Overview</button>
+      <button class="tab-btn" data-tab="info">Site Information</button>
       <button class="tab-btn" data-tab="financial">Financial</button>
       <button class="tab-btn" data-tab="foursquare">Site Four Square</button>
       <button class="tab-btn hidden" data-tab="admin" id="adminTabBtn">Admin</button>
@@ -451,7 +466,8 @@
       🔒 You're viewing <strong id="lockSiteName"></strong> in read-only mode. You can only edit the site you're assigned to.
     </div>
 
-    <div id="tab-info" class="tab-panel"></div>
+    <div id="tab-overview" class="tab-panel"></div>
+    <div id="tab-info" class="tab-panel hidden"></div>
     <div id="tab-financial" class="tab-panel hidden"></div>
     <div id="tab-foursquare" class="tab-panel hidden"></div>
     <div id="tab-admin" class="tab-panel hidden"></div>
@@ -653,6 +669,7 @@ onAuthStateChanged(auth, async (user) => {
   showScreen("app");
   attachAllSiteListeners();
   renderActiveTab();
+  renderOverviewTab();
   if(currentProfile.role === "admin") loadAdminPanel();
 });
 
@@ -723,6 +740,7 @@ function attachAllSiteListeners(){
         foursquareByMonth: val.foursquareByMonth || {}
       };
       if(selectedSiteId === s.id) renderActiveTab();
+      renderOverviewTab();
     });
     siteListeners[s.id] = unsub;
   });
@@ -758,20 +776,29 @@ function debouncedSave(key, path, value, delay=600){
 // ---------------------------------------------------------------
 // Tabs
 // ---------------------------------------------------------------
+let activeTabName = "overview";
 document.querySelectorAll(".tab-btn").forEach(btn=>{
   btn.onclick = () => {
+    activeTabName = btn.dataset.tab;
     document.querySelectorAll(".tab-btn").forEach(b=>b.classList.remove("active"));
     btn.classList.add("active");
     document.querySelectorAll(".tab-panel").forEach(p=>p.classList.add("hidden"));
     el("tab-" + btn.dataset.tab).classList.remove("hidden");
+    updateLockNoteVisibility();
     if(btn.dataset.tab === "admin") loadAdminPanel();
+    if(btn.dataset.tab === "overview") renderOverviewTab();
   };
 });
 
+function updateLockNoteVisibility(){
+  const onLockableTab = !["overview","admin"].includes(activeTabName);
+  el("lockNote").classList.toggle("hidden", !onLockableTab || canEditSite(selectedSiteId));
+}
+
 function renderActiveTab(){
-  const editable = canEditSite(selectedSiteId);
-  el("lockNote").classList.toggle("hidden", editable);
   el("lockSiteName").textContent = siteName(selectedSiteId);
+  updateLockNoteVisibility();
+  const editable = canEditSite(selectedSiteId);
   const data = siteDataCache[selectedSiteId] || emptySiteData();
   renderInfoTab(data, editable);
   renderFinancialTab(data, editable);
@@ -975,6 +1002,123 @@ function buildItemList(container, items, editable, onChange){
     none.className = "muted"; none.textContent = "Nothing listed yet.";
     container.appendChild(none);
   }
+}
+
+// ---------------------------------------------------------------
+// TAB: Regional Overview (read-only — aggregates every site)
+// ---------------------------------------------------------------
+function sumAcrossSites(byMonthKey, monthKey, accessor){
+  let sum = 0, any = false;
+  SITES.forEach(s=>{
+    const byMonth = (siteDataCache[s.id] || {})[byMonthKey] || {};
+    const v = accessor(byMonth[monthKey]);
+    if(v !== null && v !== undefined){ sum += v; any = true; }
+  });
+  return any ? sum : null;
+}
+function headcountTotalOf(rec, which){
+  const r = rec && rec[which];
+  if(!r || (r.leadership === "" && r.fte === "" && r.temp === "")) return null;
+  return (parseFloat(r.leadership)||0) + (parseFloat(r.fte)||0) + (parseFloat(r.temp)||0);
+}
+function renderOverviewTab(){
+  const root = el("tab-overview");
+  if(!root) return;
+  root.innerHTML = "";
+
+  const intro = document.createElement("div");
+  intro.className = "muted";
+  intro.style.marginBottom = "16px";
+  intro.textContent = "Regional roll-up across all sites. This view is read-only — edit a site's own numbers from its Site Information, Financial, or Site Four Square tab.";
+  root.appendChild(intro);
+
+  const keys = monthRangeAsc(12);
+
+  // ---- Regional totals ----
+  const totalsCard = document.createElement("div");
+  totalsCard.className = "card";
+  const th = document.createElement("h3"); th.textContent = "Regional Totals — Last 12 Months"; totalsCard.appendChild(th);
+  const s1 = document.createElement("div"); s1.className="subhead"; s1.textContent="Net Revenue (All Sites Combined)"; totalsCard.appendChild(s1);
+  const revWrap = document.createElement("div"); revWrap.className = "chart-wrap"; totalsCard.appendChild(revWrap);
+  renderLineChart(revWrap, [
+    { label:"Net Revenue – Actual", color:"#003057", data: keys.map(k=>({label:monthLabelShort(k), value: sumAcrossSites("financialByMonth", k, r => (r && r.netRevenueActual !== "" && r.netRevenueActual != null) ? parseFloat(r.netRevenueActual) : null)})) },
+    { label:"Net Revenue – Budget", color:"#C8102E", data: keys.map(k=>({label:monthLabelShort(k), value: sumAcrossSites("financialByMonth", k, r => (r && r.netRevenueBudget !== "" && r.netRevenueBudget != null) ? parseFloat(r.netRevenueBudget) : null)})) }
+  ], { height:190, emptyText:"No regional financial history yet — once sites start saving months, this will fill in." });
+
+  const s2 = document.createElement("div"); s2.className="subhead"; s2.textContent="Headcount (All Sites Combined)"; totalsCard.appendChild(s2);
+  const hcWrap = document.createElement("div"); hcWrap.className = "chart-wrap"; totalsCard.appendChild(hcWrap);
+  renderLineChart(hcWrap, [
+    { label:"Standard Headcount", color:"#003057", data: keys.map(k=>({label:monthLabelShort(k), value: sumAcrossSites("headcountByMonth", k, r => headcountTotalOf({standard:r&&r.standard}, "standard"))})) },
+    { label:"Peak Headcount", color:"#C8102E", data: keys.map(k=>({label:monthLabelShort(k), value: sumAcrossSites("headcountByMonth", k, r => headcountTotalOf({peak:r&&r.peak}, "peak"))})) }
+  ], { height:190, emptyText:"No regional headcount history yet — once sites start saving months, this will fill in." });
+  root.appendChild(totalsCard);
+
+  // ---- Per-site snapshot for the currently selected reporting month ----
+  const snapCard = document.createElement("div");
+  snapCard.className = "card";
+  const snapHeaderRow = document.createElement("div");
+  snapHeaderRow.style.display = "flex"; snapHeaderRow.style.justifyContent = "space-between";
+  snapHeaderRow.style.alignItems = "center"; snapHeaderRow.style.flexWrap = "wrap"; snapHeaderRow.style.gap = "10px";
+  const sh = document.createElement("h3"); sh.style.margin = "0"; sh.style.border = "none"; sh.style.padding = "0";
+  sh.textContent = "Site Snapshot"; snapHeaderRow.appendChild(sh);
+  snapHeaderRow.appendChild(buildMonthSelector());
+  snapCard.appendChild(snapHeaderRow);
+  const divider = document.createElement("div"); divider.style.borderBottom = "1px solid var(--border)"; divider.style.margin = "12px 0 16px 0";
+  snapCard.appendChild(divider);
+
+  const table = document.createElement("table"); table.className = "admin-table";
+  table.innerHTML = `<thead><tr><th>Site</th><th>Net Revenue Variance</th><th>Gross Margin %</th><th>Standard Headcount</th><th>Peak Headcount</th><th>Days w/o Incident</th></tr></thead>`;
+  const tbody = document.createElement("tbody");
+  SITES.forEach(s=>{
+    const d = siteDataCache[s.id] || emptySiteData();
+    const fin = deepMerge(emptyFinancialRecord(), (d.financialByMonth||{})[selectedMonthKey] || {});
+    const hc = deepMerge(emptyHeadcountRecord(), (d.headcountByMonth||{})[selectedMonthKey] || {});
+    const hasFin = fin.netRevenueActual !== "" || fin.netRevenueBudget !== "";
+    const variance = (parseFloat(fin.netRevenueActual)||0) - (parseFloat(fin.netRevenueBudget)||0);
+    const hasHc = hc.standard.leadership !== "" || hc.standard.fte !== "" || hc.standard.temp !== "";
+    const stdTotal = (parseFloat(hc.standard.leadership)||0)+(parseFloat(hc.standard.fte)||0)+(parseFloat(hc.standard.temp)||0);
+    const peakTotal = (parseFloat(hc.peak.leadership)||0)+(parseFloat(hc.peak.fte)||0)+(parseFloat(hc.peak.temp)||0);
+    const varianceCell = hasFin
+      ? `<span class="variance-box" style="padding:4px 10px;font-size:13px;${variance>=0?'background:var(--green-bg);color:var(--green);':'background:var(--red-bg);color:var(--red);'}">${(variance>=0?'+':'')+variance.toLocaleString(undefined,{style:'currency',currency:'USD',maximumFractionDigits:0})}</span>`
+      : `<span class="muted">—</span>`;
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><strong>${s.name}</strong></td>
+      <td>${varianceCell}</td>
+      <td>${fin.grossMarginPercent ? fin.grossMarginPercent + "%" : '<span class="muted">—</span>'}</td>
+      <td>${hasHc ? stdTotal : '<span class="muted">—</span>'}</td>
+      <td>${hasHc ? peakTotal : '<span class="muted">—</span>'}</td>
+      <td>${d.info.daysWithoutIncident || '<span class="muted">—</span>'}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  snapCard.appendChild(table);
+  root.appendChild(snapCard);
+
+  // ---- Per-site trend mini-cards ----
+  const perSiteHeader = document.createElement("h3");
+  perSiteHeader.textContent = "Per-Site Trends — Last 12 Months";
+  perSiteHeader.style.margin = "4px 0 14px 0";
+  perSiteHeader.style.color = "#00204E";
+  root.appendChild(perSiteHeader);
+
+  const perSiteGrid = document.createElement("div");
+  perSiteGrid.className = "grid-2";
+  SITES.forEach(s=>{
+    const d = siteDataCache[s.id] || emptySiteData();
+    const card = document.createElement("div");
+    card.className = "card";
+    const cardH = document.createElement("h3"); cardH.textContent = s.name; card.appendChild(cardH);
+    const sr = document.createElement("div"); sr.className="subhead"; sr.textContent="Net Revenue"; card.appendChild(sr);
+    const revWrap2 = document.createElement("div"); revWrap2.className = "chart-wrap"; card.appendChild(revWrap2);
+    renderRevenueTrend(revWrap2, d.financialByMonth || {});
+    const sh2 = document.createElement("div"); sh2.className="subhead"; sh2.textContent="Headcount"; card.appendChild(sh2);
+    const hcWrap2 = document.createElement("div"); hcWrap2.className = "chart-wrap"; card.appendChild(hcWrap2);
+    renderHeadcountTrend(hcWrap2, d.headcountByMonth || {});
+    perSiteGrid.appendChild(card);
+  });
+  root.appendChild(perSiteGrid);
 }
 
 // ---------------------------------------------------------------
