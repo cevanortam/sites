@@ -269,7 +269,18 @@
   .item-list li:last-child{border-bottom:none;}
   .item-list .bullet{color:var(--red); font-weight:700; margin-top:2px;}
   .item-list .item-text{flex:1; font-size:14px; line-height:1.4;}
-  .item-list input.item-edit{flex:1; padding:7px 9px; border:1px solid var(--border); border-radius:6px;}
+  .item-list textarea.item-edit{
+    flex:1;
+    padding:7px 9px;
+    border:1px solid var(--border);
+    border-radius:6px;
+    font-family:inherit;
+    font-size:14px;
+    line-height:1.4;
+    resize:none;
+    overflow:hidden;
+    min-height:36px;
+  }
 
   /* variance */
   .variance-box{
@@ -359,6 +370,19 @@
     font-size:13px;
     margin-bottom:18px;
   }
+  .preview-banner{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+    background:#E8F0FE;
+    border:1px solid #B9D1F5;
+    color:#0B3A6B;
+    padding:10px 14px;
+    border-radius:8px;
+    font-size:13px;
+    margin-bottom:18px;
+  }
   .save-bar{
     position:sticky;
     bottom:0;
@@ -417,6 +441,7 @@
       <span id="userEmailLabel"></span>
       <span class="badge" id="roleBadge"></span>
     </div>
+    <button class="btn btn-ghost btn-sm hidden" id="previewToggleBtn">Preview as Visitor</button>
     <button class="btn btn-ghost btn-sm" id="logoutBtn">Log Out</button>
   </div>
 </header>
@@ -478,6 +503,11 @@
       <button class="tab-btn" data-tab="financial">Financial</button>
       <button class="tab-btn" data-tab="foursquare">Site Four Square</button>
       <button class="tab-btn hidden" data-tab="admin" id="adminTabBtn">Admin</button>
+    </div>
+
+    <div id="previewBanner" class="preview-banner hidden">
+      👁️ Previewing as a visitor would see it — editing is disabled except for the site your account is assigned to, and the Admin tab is hidden.
+      <button class="btn btn-secondary btn-sm" id="exitPreviewBtn">Exit Preview</button>
     </div>
 
     <div id="lockNote" class="lock-note hidden">
@@ -546,6 +576,8 @@ let siteListeners = {};      // siteId -> unsubscribe fn
 // tracked per calendar month so trends can be shown over time. Everything else
 // on the Site Information tab is a single current value with no history.
 let selectedMonthKey = monthKeyFromDate(new Date());
+// When true, an admin is browsing the tool as a regular (non-admin) user would see it.
+let previewingAsVisitor = false;
 
 function monthKeyFromDate(d){
   return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0");
@@ -662,6 +694,8 @@ onAuthStateChanged(auth, async (user) => {
   teardownSiteListeners();
   if(!user){
     currentUser = null; currentProfile = null;
+    previewingAsVisitor = false;
+    el("previewBanner").classList.add("hidden");
     showScreen("loginScreen");
     return;
   }
@@ -679,9 +713,13 @@ onAuthStateChanged(auth, async (user) => {
     return;
   }
   // Approved — launch the app
+  previewingAsVisitor = false;
+  el("previewBanner").classList.add("hidden");
+  el("previewToggleBtn").textContent = "Preview as Visitor";
+  el("previewToggleBtn").classList.toggle("hidden", currentProfile.role !== "admin");
   el("userEmailLabel").textContent = currentProfile.email;
-  el("roleBadge").textContent = currentProfile.role === "admin" ? "Admin" : siteName(currentProfile.site);
-  el("adminTabBtn").classList.toggle("hidden", currentProfile.role !== "admin");
+  updateRoleBadge();
+  updateAdminVisibility();
   selectedSiteId = currentProfile.role === "admin" ? SITES[0].id : (currentProfile.site || SITES[0].id);
   populateSiteSelect();
   showScreen("app");
@@ -690,6 +728,36 @@ onAuthStateChanged(auth, async (user) => {
   renderOverviewTab();
   if(currentProfile.role === "admin") loadAdminPanel();
 });
+
+// ---------------------------------------------------------------
+// "Preview as Visitor" — lets an admin see exactly what a regular,
+// non-admin user would see: their own assigned site editable (if any),
+// every other site read-only, and the Admin tab hidden.
+// ---------------------------------------------------------------
+function updateRoleBadge(){
+  if(!currentProfile) return;
+  el("roleBadge").textContent = previewingAsVisitor
+    ? "Visitor Preview"
+    : (currentProfile.role === "admin" ? "Admin" : siteName(currentProfile.site));
+}
+function updateAdminVisibility(){
+  const showAdmin = !!currentProfile && currentProfile.role === "admin" && !previewingAsVisitor;
+  el("adminTabBtn").classList.toggle("hidden", !showAdmin);
+}
+function setPreviewMode(on){
+  previewingAsVisitor = on;
+  el("previewToggleBtn").textContent = on ? "Exit Preview" : "Preview as Visitor";
+  el("previewBanner").classList.toggle("hidden", !on);
+  updateAdminVisibility();
+  updateRoleBadge();
+  if(on && activeTabName === "admin"){
+    document.querySelector('.tab-btn[data-tab="overview"]').click();
+  }
+  renderActiveTab();
+  renderOverviewTab();
+}
+el("previewToggleBtn").onclick = () => setPreviewMode(!previewingAsVisitor);
+el("exitPreviewBtn").onclick = () => setPreviewMode(false);
 
 function populateSiteSelect(){
   el("siteSelect").innerHTML = SITES.map(s=>`<option value="${s.id}">${s.name}</option>`).join("");
@@ -702,7 +770,8 @@ el("siteSelect").onchange = (e) => {
 
 function canEditSite(siteId){
   if(!currentProfile) return false;
-  if(currentProfile.role === "admin") return true;
+  const effectiveRole = previewingAsVisitor ? "site" : currentProfile.role;
+  if(effectiveRole === "admin") return true;
   return currentProfile.site === siteId;
 }
 
@@ -1080,10 +1149,13 @@ function buildItemList(container, items, editable, onChange){
   (items || []).forEach((text, idx) => {
     const li = document.createElement("li");
     if(editable){
-      const input = document.createElement("input");
+      const input = document.createElement("textarea");
       input.className = "item-edit";
+      input.rows = 1;
       input.value = text;
-      input.oninput = () => { const copy=[...items]; copy[idx]=input.value; onChange(copy); };
+      const grow = () => { input.style.height = "auto"; input.style.height = input.scrollHeight + "px"; };
+      input.oninput = () => { grow(); const copy=[...items]; copy[idx]=input.value; onChange(copy); };
+      requestAnimationFrame(grow);
       const del = document.createElement("button");
       del.className = "btn btn-danger btn-sm";
       del.textContent = "Remove";
@@ -1147,19 +1219,28 @@ function renderOverviewTab(){
   const totalsCard = document.createElement("div");
   totalsCard.className = "card";
   const th = document.createElement("h3"); th.textContent = "Regional Totals — Last 12 Months"; totalsCard.appendChild(th);
-  const s1 = document.createElement("div"); s1.className="subhead"; s1.textContent="Net Revenue (All Sites Combined)"; totalsCard.appendChild(s1);
-  const revWrap = document.createElement("div"); revWrap.className = "chart-wrap"; totalsCard.appendChild(revWrap);
+
+  const totalsGrid = document.createElement("div"); totalsGrid.className = "grid-2";
+
+  const revCol = document.createElement("div");
+  const s1 = document.createElement("div"); s1.className="subhead"; s1.style.marginTop="0"; s1.textContent="Net Revenue (All Sites Combined)"; revCol.appendChild(s1);
+  const revWrap = document.createElement("div"); revWrap.className = "chart-wrap"; revCol.appendChild(revWrap);
   renderLineChart(revWrap, [
     { label:"Net Revenue – Actual", color:"#003057", data: keys.map(k=>({label:monthLabelShort(k), value: sumAcrossSites("financialByMonth", k, r => (r && r.netRevenueActual !== "" && r.netRevenueActual != null) ? parseFloat(r.netRevenueActual) : null)})) },
     { label:"Net Revenue – Budget", color:"#C8102E", data: keys.map(k=>({label:monthLabelShort(k), value: sumAcrossSites("financialByMonth", k, r => (r && r.netRevenueBudget !== "" && r.netRevenueBudget != null) ? parseFloat(r.netRevenueBudget) : null)})) }
-  ], { height:190, emptyText:"No regional financial history yet — once sites start saving months, this will fill in." });
+  ], { height:150, emptyText:"No regional financial history yet — once sites start saving months, this will fill in." });
+  totalsGrid.appendChild(revCol);
 
-  const s2 = document.createElement("div"); s2.className="subhead"; s2.textContent="Headcount (All Sites Combined)"; totalsCard.appendChild(s2);
-  const hcWrap = document.createElement("div"); hcWrap.className = "chart-wrap"; totalsCard.appendChild(hcWrap);
+  const hcCol = document.createElement("div");
+  const s2 = document.createElement("div"); s2.className="subhead"; s2.style.marginTop="0"; s2.textContent="Headcount (All Sites Combined)"; hcCol.appendChild(s2);
+  const hcWrap = document.createElement("div"); hcWrap.className = "chart-wrap"; hcCol.appendChild(hcWrap);
   renderLineChart(hcWrap, [
     { label:"Standard Headcount", color:"#003057", data: keys.map(k=>({label:monthLabelShort(k), value: sumAcrossSites("headcountByMonth", k, r => headcountTotalOf({standard:r&&r.standard}, "standard"))})) },
     { label:"Peak Headcount", color:"#C8102E", data: keys.map(k=>({label:monthLabelShort(k), value: sumAcrossSites("headcountByMonth", k, r => headcountTotalOf({peak:r&&r.peak}, "peak"))})) }
-  ], { height:190, emptyText:"No regional headcount history yet — once sites start saving months, this will fill in." });
+  ], { height:150, emptyText:"No regional headcount history yet — once sites start saving months, this will fill in." });
+  totalsGrid.appendChild(hcCol);
+
+  totalsCard.appendChild(totalsGrid);
   root.appendChild(totalsCard);
 
   // ---- Per-site snapshot for the currently selected reporting month ----
