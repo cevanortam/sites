@@ -462,6 +462,19 @@
     </div>
     <button class="btn btn-primary" style="width:100%" id="loginBtn">Log In</button>
     <div class="auth-switch">Need an account? <a id="toSignup">Request access</a></div>
+    <div class="auth-switch" style="margin-top:6px;"><a id="toForgot">Forgot your password?</a></div>
+  </div>
+
+  <!-- ===================== AUTH: FORGOT PASSWORD ===================== -->
+  <div id="forgotScreen" class="auth-wrap hidden">
+    <h2>Reset Password</h2>
+    <div id="forgotMsg"></div>
+    <div class="field">
+      <label>Email</label>
+      <input type="email" id="forgotEmail" autocomplete="username" />
+    </div>
+    <button class="btn btn-primary" style="width:100%" id="forgotBtn">Send Reset Link</button>
+    <div class="auth-switch">Remembered it? <a id="toLoginFromForgot">Log in</a></div>
   </div>
 
   <!-- ===================== AUTH: SIGNUP ===================== -->
@@ -527,7 +540,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
-  onAuthStateChanged, signOut, deleteUser
+  onAuthStateChanged, signOut, deleteUser, sendPasswordResetEmail
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   getDatabase, ref, get, set, update, onValue, remove
@@ -621,7 +634,7 @@ function showToast(msg, isError){
 // Screen switching
 // ---------------------------------------------------------------
 function showScreen(name){
-  ["loginScreen","signupScreen","pendingScreen","app"].forEach(id=>{
+  ["loginScreen","signupScreen","pendingScreen","forgotScreen","app"].forEach(id=>{
     el(id).classList.toggle("hidden", id !== name);
   });
   el("headerControls").classList.toggle("hidden", name !== "app");
@@ -629,6 +642,12 @@ function showScreen(name){
 
 el("toSignup").onclick = () => { showScreen("signupScreen"); populateSignupSites(); };
 el("toLogin").onclick = () => showScreen("loginScreen");
+el("toLoginFromForgot").onclick = () => showScreen("loginScreen");
+el("toForgot").onclick = () => {
+  showScreen("forgotScreen");
+  el("forgotEmail").value = el("loginEmail").value.trim();
+  el("forgotMsg").innerHTML = "";
+};
 
 function populateSignupSites(){
   el("signupSite").innerHTML = SITES.map(s=>`<option value="${s.id}">${s.name}</option>`).join("");
@@ -704,6 +723,25 @@ el("signupBtn").onclick = async () => {
     );
   } finally {
     suppressAutoRoute = false;
+  }
+};
+
+el("forgotBtn").onclick = async () => {
+  const email = el("forgotEmail").value.trim().toLowerCase();
+  el("forgotMsg").innerHTML = "";
+  if(!email){ el("forgotMsg").innerHTML = msgBox("Enter your email address.", true); return; }
+  const genericOk = "If that email has an account, a password reset link is on its way — check your inbox (and spam folder).";
+  try{
+    await sendPasswordResetEmail(auth, email);
+    el("forgotMsg").innerHTML = msgBox(genericOk, false);
+  }catch(e){
+    if((e.code||"").includes("invalid-email")){
+      el("forgotMsg").innerHTML = msgBox("That email address doesn't look right.", true);
+    } else {
+      // Don't reveal whether the account exists either way (e.g. user-not-found) —
+      // same reassuring message regardless.
+      el("forgotMsg").innerHTML = msgBox(genericOk, false);
+    }
   }
 };
 
@@ -1772,7 +1810,21 @@ function loadAdminPanel(){
           update(ref(db,"users/"+uid), { role: u.role === "admin" ? "site" : "admin" })
             .then(()=>{ showToast("Updated"); loadAdminPanel(); });
         };
+        const removeBtn = document.createElement("button");
+        removeBtn.className = "btn btn-danger btn-sm"; removeBtn.style.marginLeft = "6px";
+        removeBtn.textContent = "Remove";
+        removeBtn.onclick = () => {
+          if(!confirm(
+            "Remove " + u.email + "'s access?\n\n" +
+            "This deletes their profile here, so they lose all access immediately and would have to request access again to come back. " +
+            "It does NOT delete their underlying login — if you also want to free up this email address for reuse, delete it separately from Firebase Console → Authentication → Users."
+          )) return;
+          remove(ref(db, "users/" + uid))
+            .then(()=>{ showToast("Removed " + u.email); loadAdminPanel(); })
+            .catch(e=>showToast("Failed: " + e.message, true));
+        };
         actionTd.appendChild(toggleBtn);
+        actionTd.appendChild(removeBtn);
       } else {
         actionTd.innerHTML = `<span class="muted">You</span>`;
       }
