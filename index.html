@@ -256,6 +256,31 @@
     min-height:20px;
     font-size:14px;
   }
+  .snap-row{margin-bottom:20px;}
+  .snap-row:last-child{margin-bottom:0;}
+  .snap-row label{
+    display:block;
+    font-size:12px;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:0.4px;
+    color:var(--text-muted);
+    margin-bottom:6px;
+  }
+  .snap-row .snap-value{
+    font-size:19px;
+    font-weight:600;
+    color:var(--text);
+  }
+  .snap-divider{border-bottom:1px solid var(--border); margin:20px 0;}
+  .snap-subhead{
+    font-size:11px;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:0.5px;
+    color:var(--navy);
+    margin:0 0 16px 0;
+  }
   .subhead{
     font-weight:700;
     color:var(--navy);
@@ -919,8 +944,9 @@ function emptyHeadcountRecord(){
 function emptyFinancialRecord(){
   return {
     netRevenueActual:"", netRevenueBudget:"",
+    ytdNetRevenueActual:"", ytdNetRevenueBudget:"",
     grossMarginActual:"", grossMarginBudget:"", grossMarginPercent:"", grossMarginPercentBudget:"",
-    ytdGrossMarginActual:"", ytdGrossMarginBudget:"", ytdGrossMarginPercent:"",
+    ytdGrossMarginActual:"", ytdGrossMarginBudget:"", ytdGrossMarginPercent:"", ytdGrossMarginPercentBudget:"",
     keyFactors: [], strengths: [], opportunities: [], actions: []
   };
 }
@@ -1875,12 +1901,20 @@ function renderFinancialTab(data, editable){
   const prevKey = previousMonthKey();
   const prevFin = deepMerge(emptyFinancialRecord(), (data.financialByMonth||{})[prevKey] || {});
   const dash = (v, fmt) => (v !== "" && v !== null && v !== undefined) ? fmt(v) : '<span class="muted">—</span>';
+
   const hasGmPct = prevFin.grossMarginPercent !== "" || prevFin.grossMarginPercentBudget !== "";
   const gmPctVariance = (parseFloat(prevFin.grossMarginPercent)||0) - (parseFloat(prevFin.grossMarginPercentBudget)||0);
   const hasGm = prevFin.grossMarginActual !== "" || prevFin.grossMarginBudget !== "";
   const gmVariance = (parseFloat(prevFin.grossMarginActual)||0) - (parseFloat(prevFin.grossMarginBudget)||0);
   const hasNr = prevFin.netRevenueActual !== "" || prevFin.netRevenueBudget !== "";
   const nrVariance = (parseFloat(prevFin.netRevenueActual)||0) - (parseFloat(prevFin.netRevenueBudget)||0);
+
+  const hasGmPctYtd = prevFin.ytdGrossMarginPercent !== "" || prevFin.ytdGrossMarginPercentBudget !== "";
+  const gmPctYtdVariance = (parseFloat(prevFin.ytdGrossMarginPercent)||0) - (parseFloat(prevFin.ytdGrossMarginPercentBudget)||0);
+  const hasGmYtd = prevFin.ytdGrossMarginActual !== "" || prevFin.ytdGrossMarginBudget !== "";
+  const gmYtdVariance = (parseFloat(prevFin.ytdGrossMarginActual)||0) - (parseFloat(prevFin.ytdGrossMarginBudget)||0);
+  const hasNrYtd = prevFin.ytdNetRevenueActual !== "" || prevFin.ytdNetRevenueBudget !== "";
+  const nrYtdVariance = (parseFloat(prevFin.ytdNetRevenueActual)||0) - (parseFloat(prevFin.ytdNetRevenueBudget)||0);
 
   const snapHeading = document.createElement("h3");
   snapHeading.textContent = "Snapshot — " + monthLabel(prevKey);
@@ -1890,10 +1924,16 @@ function renderFinancialTab(data, editable){
   function snapCard(title, rows){
     const card = document.createElement("div"); card.className = "card";
     const h = document.createElement("h3"); h.textContent = title; card.appendChild(h);
-    rows.forEach(([label, html])=>{
-      const wrap = document.createElement("div"); wrap.className = "fitem";
+    rows.forEach(row=>{
+      if(row.section){
+        const divider = document.createElement("div"); divider.className = "snap-divider"; card.appendChild(divider);
+        const sub = document.createElement("div"); sub.className = "snap-subhead"; sub.textContent = row.section; card.appendChild(sub);
+        return;
+      }
+      const [label, html] = row;
+      const wrap = document.createElement("div"); wrap.className = "snap-row";
       const lbl = document.createElement("label"); lbl.textContent = label; wrap.appendChild(lbl);
-      const val = document.createElement("div"); val.innerHTML = html; wrap.appendChild(val);
+      const val = document.createElement("div"); val.className = "snap-value"; val.innerHTML = html; wrap.appendChild(val);
       card.appendChild(wrap);
     });
     return card;
@@ -1903,17 +1943,29 @@ function renderFinancialTab(data, editable){
   snapGrid.appendChild(snapCard("Gross Margin %", [
     ["GM %", dash(prevFin.grossMarginPercent, formatPercentDisplay)],
     ["GM % Budgeted", dash(prevFin.grossMarginPercentBudget, formatPercentDisplay)],
-    ["GM % Variance to Budget", variancePercentSpan(hasGmPct, gmPctVariance)]
+    ["GM % Variance to Budget", variancePercentSpan(hasGmPct, gmPctVariance)],
+    { section: "Year-to-Date" },
+    ["GM % YTD", dash(prevFin.ytdGrossMarginPercent, formatPercentDisplay)],
+    ["GM % YTD Budgeted", dash(prevFin.ytdGrossMarginPercentBudget, formatPercentDisplay)],
+    ["GM % YTD Variance to Budget", variancePercentSpan(hasGmPctYtd, gmPctYtdVariance)]
   ]));
   snapGrid.appendChild(snapCard("Gross Margin $", [
     ["GM $", dash(prevFin.grossMarginActual, formatCurrencyDisplay)],
     ["GM $ Budgeted", dash(prevFin.grossMarginBudget, formatCurrencyDisplay)],
-    ["GM $ Variance to Budget", varianceSpan(hasGm, gmVariance)]
+    ["GM $ Variance to Budget", varianceSpan(hasGm, gmVariance)],
+    { section: "Year-to-Date" },
+    ["GM $ YTD", dash(prevFin.ytdGrossMarginActual, formatCurrencyDisplay)],
+    ["GM $ YTD Budgeted", dash(prevFin.ytdGrossMarginBudget, formatCurrencyDisplay)],
+    ["GM $ YTD Variance to Budget", varianceSpan(hasGmYtd, gmYtdVariance)]
   ]));
   snapGrid.appendChild(snapCard("Net Revenue", [
     ["Revenue $", dash(prevFin.netRevenueActual, formatCurrencyDisplay)],
     ["Revenue $ Budgeted", dash(prevFin.netRevenueBudget, formatCurrencyDisplay)],
-    ["Revenue $ Variance to Budget", varianceSpan(hasNr, nrVariance)]
+    ["Revenue $ Variance to Budget", varianceSpan(hasNr, nrVariance)],
+    { section: "Year-to-Date" },
+    ["Revenue $ YTD", dash(prevFin.ytdNetRevenueActual, formatCurrencyDisplay)],
+    ["Revenue $ YTD Budgeted", dash(prevFin.ytdNetRevenueBudget, formatCurrencyDisplay)],
+    ["Revenue $ YTD Variance to Budget", varianceSpan(hasNrYtd, nrYtdVariance)]
   ]));
   root.appendChild(snapGrid);
 
@@ -1956,6 +2008,22 @@ function renderFinancialTab(data, editable){
   varianceWrap.appendChild(vBox);
   g1.appendChild(varianceWrap);
   card1.appendChild(g1);
+  const nrYtdSub = document.createElement("div"); nrYtdSub.className="subhead"; nrYtdSub.textContent="Year-to-Date"; card1.appendChild(nrYtdSub);
+  const g1ytd = document.createElement("div"); g1ytd.className = "grid-3";
+  g1ytd.appendChild(fieldFormattedNumber("YTD Net Revenue ($)", fin.ytdNetRevenueActual, v=>debouncedSave("ynra"+selectedMonthKey,finPath+"ytdNetRevenueActual",v), editable, formatCurrencyDisplay));
+  g1ytd.appendChild(fieldFormattedNumber("YTD Net Revenue Budget ($)", fin.ytdNetRevenueBudget, v=>debouncedSave("ynrb"+selectedMonthKey,finPath+"ytdNetRevenueBudget",v), editable, formatCurrencyDisplay));
+  const ytdVarianceWrap = document.createElement("div"); ytdVarianceWrap.className = "fitem";
+  const ytdVLabel = document.createElement("label"); ytdVLabel.textContent = "YTD Net Revenue Variance";
+  ytdVarianceWrap.appendChild(ytdVLabel);
+  const ytdNrActual = parseFloat(fin.ytdNetRevenueActual) || 0;
+  const ytdNrBudget = parseFloat(fin.ytdNetRevenueBudget) || 0;
+  const ytdNrVariance = ytdNrActual - ytdNrBudget;
+  const ytdVBox = document.createElement("div");
+  ytdVBox.className = "variance-box " + (ytdNrVariance >= 0 ? "variance-pos" : "variance-neg");
+  ytdVBox.textContent = (ytdNrVariance >= 0 ? "+" : "") + ytdNrVariance.toLocaleString(undefined,{style:"currency",currency:"USD"});
+  ytdVarianceWrap.appendChild(ytdVBox);
+  g1ytd.appendChild(ytdVarianceWrap);
+  card1.appendChild(g1ytd);
   root.appendChild(card1);
 
   const card2 = document.createElement("div");
@@ -1972,10 +2040,11 @@ function renderFinancialTab(data, editable){
   const card3 = document.createElement("div");
   card3.className = "card";
   card3.innerHTML = `<h3>YTD Gross Margin</h3>`;
-  const g3 = document.createElement("div"); g3.className = "grid-3";
+  const g3 = document.createElement("div"); g3.className = "grid-4";
   g3.appendChild(fieldFormattedNumber("YTD Gross Margin ($)", fin.ytdGrossMarginActual, v=>debouncedSave("ygma"+selectedMonthKey,finPath+"ytdGrossMarginActual",v), editable, formatCurrencyDisplay));
   g3.appendChild(fieldFormattedNumber("YTD Gross Margin Budget ($)", fin.ytdGrossMarginBudget, v=>debouncedSave("ygmb"+selectedMonthKey,finPath+"ytdGrossMarginBudget",v), editable, formatCurrencyDisplay));
   g3.appendChild(fieldFormattedNumber("YTD Gross Margin (%)", fin.ytdGrossMarginPercent, v=>debouncedSave("ygmp"+selectedMonthKey,finPath+"ytdGrossMarginPercent",v), editable, formatPercentDisplay));
+  g3.appendChild(fieldFormattedNumber("YTD Gross Margin Budget (%)", fin.ytdGrossMarginPercentBudget, v=>debouncedSave("ygmpb"+selectedMonthKey,finPath+"ytdGrossMarginPercentBudget",v), editable, formatPercentDisplay));
   card3.appendChild(g3);
   root.appendChild(card3);
 
