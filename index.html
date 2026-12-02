@@ -612,7 +612,7 @@ let siteListeners = {};      // siteId -> unsubscribe fn
 // Financial, Site Four Square, and Headcount (within Site Information) are all
 // tracked per calendar month so trends can be shown over time. Everything else
 // on the Site Information tab is a single current value with no history.
-let selectedMonthKey = monthKeyFromDate(new Date());
+let selectedMonthKey = previousMonthKey();
 // When true, an admin is browsing the tool as a regular (non-admin) user would see it.
 let previewingAsVisitor = false;
 // When true, the signup flow is explicitly driving which screen is shown and
@@ -621,6 +621,12 @@ let suppressAutoRoute = false;
 
 function monthKeyFromDate(d){
   return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0");
+}
+// Reporting defaults to the previous calendar month, since the current month
+// is still in progress and won't have complete data yet.
+function previousMonthKey(){
+  const now = new Date();
+  return monthKeyFromDate(new Date(now.getFullYear(), now.getMonth()-1, 1));
 }
 function monthLabel(key){
   const [y,m] = key.split("-").map(Number);
@@ -1466,6 +1472,10 @@ function renderOverviewTab(){
   const keys = monthRangeAsc(12);
 
   // ---- Missing information by site ----
+  // Always checked against the previous calendar month (not whatever month is
+  // picked elsewhere on this page) — the current month is still in progress,
+  // so it isn't fair to flag it as missing yet.
+  const missingMonthKey = previousMonthKey();
   const missingCard = document.createElement("div");
   missingCard.className = "card";
   const missingHeaderRow = document.createElement("div");
@@ -1473,15 +1483,14 @@ function renderOverviewTab(){
   missingHeaderRow.style.alignItems = "center"; missingHeaderRow.style.flexWrap = "wrap"; missingHeaderRow.style.gap = "10px";
   const mh = document.createElement("h3"); mh.style.margin = "0"; mh.style.border = "none"; mh.style.padding = "0";
   mh.textContent = "Missing Information by Site"; missingHeaderRow.appendChild(mh);
-  missingHeaderRow.appendChild(buildMonthSelector());
   missingCard.appendChild(missingHeaderRow);
   const missingSub = document.createElement("div");
   missingSub.className = "muted"; missingSub.style.margin = "4px 0 14px 0";
-  missingSub.textContent = "What's left to fill in for " + monthLabelShort(selectedMonthKey) + ". One-time Site Information fields are flagged until entered at all; Financial, Headcount, and Four Square items are flagged per month.";
+  missingSub.textContent = "What's left to fill in for " + monthLabelShort(missingMonthKey) + " (the most recently completed reporting month). One-time Site Information fields are flagged until entered at all.";
   missingCard.appendChild(missingSub);
 
   SITES.forEach(s=>{
-    const missing = getMissingItemsForSite(s.id, selectedMonthKey);
+    const missing = getMissingItemsForSite(s.id, missingMonthKey);
     const row = document.createElement("div");
     row.style.padding = "10px 0";
     row.style.borderBottom = "1px solid var(--border)";
