@@ -912,7 +912,8 @@ function emptySiteData(){
 function emptyHeadcountRecord(){
   return {
     standard:{ leadership:"", fte:"", temp:"" },
-    peak:{ leadership:"", fte:"", temp:"" }
+    peak:{ leadership:"", fte:"", temp:"" },
+    current:{ leadership:"", fte:"", temp:"" }
   };
 }
 function emptyFinancialRecord(){
@@ -1169,9 +1170,11 @@ function renderHeadcountTrend(container, headcountByMonth){
   };
   const standard = keys.map(k => ({ label: monthLabelShort(k), value: totalFor(headcountByMonth[k], "standard") }));
   const peak = keys.map(k => ({ label: monthLabelShort(k), value: totalFor(headcountByMonth[k], "peak") }));
+  const current = keys.map(k => ({ label: monthLabelShort(k), value: totalFor(headcountByMonth[k], "current") }));
   renderLineChart(container, [
     { label:"Standard Headcount (Total)", color:"#003057", data: standard },
-    { label:"Peak Headcount (Total)", color:"#C8102E", data: peak }
+    { label:"Peak Headcount (Total)", color:"#C8102E", data: peak },
+    { label:"Current Headcount (Total)", color:"#1E7A34", data: current }
   ], { height:190, emptyText:"No headcount history yet — once a month is saved, the trend will appear here." });
 }
 
@@ -1320,6 +1323,12 @@ function varianceSpan(hasVal, variance){
     ? `<span class="variance-box" style="padding:4px 10px;font-size:13px;${variance>=0?'background:var(--green-bg);color:var(--green);':'background:var(--red-bg);color:var(--red);'}">${(variance>=0?'+':'')+variance.toLocaleString(undefined,{style:'currency',currency:'USD',maximumFractionDigits:0})}</span>`
     : '<span class="muted">—</span>';
 }
+// Same, but for a percentage-point variance (e.g. Gross Margin % vs budget).
+function variancePercentSpan(hasVal, variance){
+  return hasVal
+    ? `<span class="variance-box" style="padding:4px 10px;font-size:13px;${variance>=0?'background:var(--green-bg);color:var(--green);':'background:var(--red-bg);color:var(--red);'}">${(variance>=0?'+':'')+variance.toLocaleString(undefined,{maximumFractionDigits:2})}%</span>`
+    : '<span class="muted">—</span>';
+}
 // A number field that displays with a $ sign + comma separators (or a %
 // sign) when not focused, but shows the plain digits while being edited so
 // typing isn't fighting the formatting. Stores a plain numeric string.
@@ -1450,6 +1459,9 @@ function getMissingItemsForSite(siteId, monthKey){
   if(isBlank(hc.peak.leadership) && isBlank(hc.peak.fte) && isBlank(hc.peak.temp)){
     missing.push("Peak Headcount (" + monthLabelShort(monthKey) + ")");
   }
+  if(isBlank(hc.current.leadership) && isBlank(hc.current.fte) && isBlank(hc.current.temp)){
+    missing.push("Current Headcount (" + monthLabelShort(monthKey) + ")");
+  }
 
   // Financial — current reporting month
   if(isBlank(fin.netRevenueActual) || isBlank(fin.netRevenueBudget)){
@@ -1576,7 +1588,8 @@ function renderOverviewTab(){
   const hcWrap = document.createElement("div"); hcWrap.className = "chart-wrap"; hcCol.appendChild(hcWrap);
   renderLineChart(hcWrap, [
     { label:"Standard Headcount", color:"#003057", data: keys.map(k=>({label:monthLabelShort(k), value: sumAcrossSites("headcountByMonth", k, r => headcountTotalOf({standard:r&&r.standard}, "standard"))})) },
-    { label:"Peak Headcount", color:"#C8102E", data: keys.map(k=>({label:monthLabelShort(k), value: sumAcrossSites("headcountByMonth", k, r => headcountTotalOf({peak:r&&r.peak}, "peak"))})) }
+    { label:"Peak Headcount", color:"#C8102E", data: keys.map(k=>({label:monthLabelShort(k), value: sumAcrossSites("headcountByMonth", k, r => headcountTotalOf({peak:r&&r.peak}, "peak"))})) },
+    { label:"Current Headcount", color:"#1E7A34", data: keys.map(k=>({label:monthLabelShort(k), value: sumAcrossSites("headcountByMonth", k, r => headcountTotalOf({current:r&&r.current}, "current"))})) }
   ], { height:150, emptyText:"No regional headcount history yet — once sites start saving months, this will fill in." });
   totalsGrid.appendChild(hcCol);
 
@@ -1597,7 +1610,7 @@ function renderOverviewTab(){
   snapCard.appendChild(divider);
 
   const table = document.createElement("table"); table.className = "admin-table";
-  table.innerHTML = `<thead><tr><th>Site</th><th>Net Revenue Variance To Budget</th><th>Gross Margin %</th><th>YTD Gross Margin Variance To Budget</th><th>YTD Gross Margin %</th><th>Standard Headcount</th><th>Peak Headcount</th><th>Days w/o Incident</th></tr></thead>`;
+  table.innerHTML = `<thead><tr><th>Site</th><th>Net Revenue Variance To Budget</th><th>Gross Margin %</th><th>YTD Gross Margin Variance To Budget</th><th>YTD Gross Margin %</th><th>Standard Headcount</th><th>Peak Headcount</th><th>Current Headcount</th><th>Days w/o Incident</th></tr></thead>`;
   const tbody = document.createElement("tbody");
   SITES.forEach(s=>{
     const d = siteDataCache[s.id] || emptySiteData();
@@ -1610,6 +1623,8 @@ function renderOverviewTab(){
     const hasHc = hc.standard.leadership !== "" || hc.standard.fte !== "" || hc.standard.temp !== "";
     const stdTotal = (parseFloat(hc.standard.leadership)||0)+(parseFloat(hc.standard.fte)||0)+(parseFloat(hc.standard.temp)||0);
     const peakTotal = (parseFloat(hc.peak.leadership)||0)+(parseFloat(hc.peak.fte)||0)+(parseFloat(hc.peak.temp)||0);
+    const hasCurrentHc = hc.current.leadership !== "" || hc.current.fte !== "" || hc.current.temp !== "";
+    const currentTotal = (parseFloat(hc.current.leadership)||0)+(parseFloat(hc.current.fte)||0)+(parseFloat(hc.current.temp)||0);
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td><strong>${s.name}</strong></td>
@@ -1619,6 +1634,7 @@ function renderOverviewTab(){
       <td>${fin.ytdGrossMarginPercent !== "" ? formatPercentDisplay(fin.ytdGrossMarginPercent) : '<span class="muted">—</span>'}</td>
       <td>${hasHc ? stdTotal : '<span class="muted">—</span>'}</td>
       <td>${hasHc ? peakTotal : '<span class="muted">—</span>'}</td>
+      <td>${hasCurrentHc ? currentTotal : '<span class="muted">—</span>'}</td>
       <td>${d.info.daysWithoutIncident || '<span class="muted">—</span>'}</td>
     `;
     tbody.appendChild(tr);
@@ -1749,6 +1765,17 @@ function renderInfoTab(data, editable){
   });
   g4b.appendChild(totalBox("Total Headcount", (parseFloat(hc.peak.leadership)||0)+(parseFloat(hc.peak.fte)||0)+(parseFloat(hc.peak.temp)||0)));
   card4.appendChild(g4b);
+  const hcSub3 = document.createElement("div"); hcSub3.className="subhead"; hcSub3.textContent="Current Headcount";
+  card4.appendChild(hcSub3);
+  const g4c = document.createElement("div"); g4c.className = "grid-4";
+  ["leadership","fte","temp"].forEach((k,i)=>{
+    const labels = ["Leadership","Blue Collar FTE","Blue Collar Temporary"];
+    g4c.appendChild(fieldOrReadonly(editable, labels[i], hc.current[k], v=>{
+      const o = {...hc.current, [k]:v}; debouncedSave("curhc"+k+selectedMonthKey,"headcountByMonth/"+selectedMonthKey+"/current",o);
+    }));
+  });
+  g4c.appendChild(totalBox("Total Headcount", (parseFloat(hc.current.leadership)||0)+(parseFloat(hc.current.fte)||0)+(parseFloat(hc.current.temp)||0)));
+  card4.appendChild(g4c);
   root.appendChild(card4);
 
   // WMS / customers
@@ -1847,45 +1874,48 @@ function renderFinancialTab(data, editable){
   // regardless of whatever reporting month is picked above) ----
   const prevKey = previousMonthKey();
   const prevFin = deepMerge(emptyFinancialRecord(), (data.financialByMonth||{})[prevKey] || {});
-  const snapCard = document.createElement("div");
-  snapCard.className = "card";
-  const snapH = document.createElement("h3"); snapH.textContent = "Snapshot — " + monthLabel(prevKey); snapCard.appendChild(snapH);
   const dash = (v, fmt) => (v !== "" && v !== null && v !== undefined) ? fmt(v) : '<span class="muted">—</span>';
-  const snapTable = document.createElement("table"); snapTable.className = "admin-table";
+  const hasGmPct = prevFin.grossMarginPercent !== "" || prevFin.grossMarginPercentBudget !== "";
+  const gmPctVariance = (parseFloat(prevFin.grossMarginPercent)||0) - (parseFloat(prevFin.grossMarginPercentBudget)||0);
   const hasGm = prevFin.grossMarginActual !== "" || prevFin.grossMarginBudget !== "";
   const gmVariance = (parseFloat(prevFin.grossMarginActual)||0) - (parseFloat(prevFin.grossMarginBudget)||0);
   const hasNr = prevFin.netRevenueActual !== "" || prevFin.netRevenueBudget !== "";
   const nrVariance = (parseFloat(prevFin.netRevenueActual)||0) - (parseFloat(prevFin.netRevenueBudget)||0);
-  snapTable.innerHTML = `
-    <thead><tr>
-      <th>Month</th>
-      <th>Gross Margin %</th>
-      <th>Gross Margin % Budgeted</th>
-      <th>Gross Margin $</th>
-      <th>Gross Margin $ Budgeted</th>
-      <th>Gross Margin $ Variance To Budget</th>
-      <th>Gross Margin $ YTD</th>
-      <th>Gross Margin $ YTD Budgeted</th>
-      <th>Net Revenue $</th>
-      <th>Net Revenue $ Budgeted</th>
-      <th>Net Revenue $ Variance To Budget</th>
-    </tr></thead>
-    <tbody><tr>
-      <td><strong>${monthLabel(prevKey)}</strong></td>
-      <td>${dash(prevFin.grossMarginPercent, formatPercentDisplay)}</td>
-      <td>${dash(prevFin.grossMarginPercentBudget, formatPercentDisplay)}</td>
-      <td>${dash(prevFin.grossMarginActual, formatCurrencyDisplay)}</td>
-      <td>${dash(prevFin.grossMarginBudget, formatCurrencyDisplay)}</td>
-      <td>${varianceSpan(hasGm, gmVariance)}</td>
-      <td>${dash(prevFin.ytdGrossMarginActual, formatCurrencyDisplay)}</td>
-      <td>${dash(prevFin.ytdGrossMarginBudget, formatCurrencyDisplay)}</td>
-      <td>${dash(prevFin.netRevenueActual, formatCurrencyDisplay)}</td>
-      <td>${dash(prevFin.netRevenueBudget, formatCurrencyDisplay)}</td>
-      <td>${varianceSpan(hasNr, nrVariance)}</td>
-    </tr></tbody>
-  `;
-  snapCard.appendChild(snapTable);
-  root.appendChild(snapCard);
+
+  const snapHeading = document.createElement("h3");
+  snapHeading.textContent = "Snapshot — " + monthLabel(prevKey);
+  snapHeading.style.margin = "4px 0 14px 0"; snapHeading.style.color = "#00204E";
+  root.appendChild(snapHeading);
+
+  function snapCard(title, rows){
+    const card = document.createElement("div"); card.className = "card";
+    const h = document.createElement("h3"); h.textContent = title; card.appendChild(h);
+    rows.forEach(([label, html])=>{
+      const wrap = document.createElement("div"); wrap.className = "fitem";
+      const lbl = document.createElement("label"); lbl.textContent = label; wrap.appendChild(lbl);
+      const val = document.createElement("div"); val.innerHTML = html; wrap.appendChild(val);
+      card.appendChild(wrap);
+    });
+    return card;
+  }
+
+  const snapGrid = document.createElement("div"); snapGrid.className = "grid-3";
+  snapGrid.appendChild(snapCard("Gross Margin %", [
+    ["GM %", dash(prevFin.grossMarginPercent, formatPercentDisplay)],
+    ["GM % Budgeted", dash(prevFin.grossMarginPercentBudget, formatPercentDisplay)],
+    ["GM % Variance to Budget", variancePercentSpan(hasGmPct, gmPctVariance)]
+  ]));
+  snapGrid.appendChild(snapCard("Gross Margin $", [
+    ["GM $", dash(prevFin.grossMarginActual, formatCurrencyDisplay)],
+    ["GM $ Budgeted", dash(prevFin.grossMarginBudget, formatCurrencyDisplay)],
+    ["GM $ Variance to Budget", varianceSpan(hasGm, gmVariance)]
+  ]));
+  snapGrid.appendChild(snapCard("Net Revenue", [
+    ["Revenue $", dash(prevFin.netRevenueActual, formatCurrencyDisplay)],
+    ["Revenue $ Budgeted", dash(prevFin.netRevenueBudget, formatCurrencyDisplay)],
+    ["Revenue $ Variance to Budget", varianceSpan(hasNr, nrVariance)]
+  ]));
+  root.appendChild(snapGrid);
 
   const trendCard = document.createElement("div");
   trendCard.className = "card";
