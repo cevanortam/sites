@@ -563,9 +563,11 @@ const auth = getAuth(fbApp);
 const db = getDatabase(fbApp);
 
 // ---------------------------------------------------------------
-// Site list (edit this array to add/remove sites)
+// Site list — these are the original seven; they seed /siteDirectory the
+// first time an admin loads the tool. After that, SITES is live data: any
+// admin can add more from the Admin tab, no code change or redeploy needed.
 // ---------------------------------------------------------------
-const SITES = [
+const DEFAULT_SITES = [
   { id: "millington-tn",  name: "Millington, TN" },
   { id: "memphis-tn",     name: "Memphis, TN" },
   { id: "whitsett-nc",    name: "Whitsett, NC" },
@@ -574,7 +576,11 @@ const SITES = [
   { id: "hebron-ky",      name: "Hebron, KY" },
   { id: "miami-fl",       name: "Miami, FL" }
 ];
+let SITES = [...DEFAULT_SITES];
 function siteName(id){ const s = SITES.find(s=>s.id===id); return s ? s.name : id; }
+function slugifySiteName(name){
+  return name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
 
 // ---------------------------------------------------------------
 // State
@@ -928,29 +934,66 @@ function restoreFocus(info){
   }
 }
 
-function attachAllSiteListeners(){
-  SITES.forEach(s => {
-    const r = ref(db, "sites/" + s.id);
-    const unsub = onValue(r, (snap) => {
-      const val = snap.val() || {};
-      siteDataCache[s.id] = {
-        info: deepMerge(emptySiteData().info, val.info || {}),
-        headcountByMonth: val.headcountByMonth || {},
-        financialByMonth: val.financialByMonth || {},
-        foursquareByMonth: val.foursquareByMonth || {}
-      };
-      const focusInfo = captureFocus();
-      if(selectedSiteId === s.id) renderActiveTab();
-      renderOverviewTab();
-      restoreFocus(focusInfo);
-    });
-    siteListeners[s.id] = unsub;
+function ensureSiteListener(siteId){
+  if(siteListeners[siteId]) return;
+  const r = ref(db, "sites/" + siteId);
+  const unsub = onValue(r, (snap) => {
+    const val = snap.val() || {};
+    siteDataCache[siteId] = {
+      info: deepMerge(emptySiteData().info, val.info || {}),
+      headcountByMonth: val.headcountByMonth || {},
+      financialByMonth: val.financialByMonth || {},
+      foursquareByMonth: val.foursquareByMonth || {}
+    };
+    const focusInfo = captureFocus();
+    if(selectedSiteId === siteId) renderActiveTab();
+    renderOverviewTab();
+    restoreFocus(focusInfo);
   });
+  siteListeners[siteId] = unsub;
+}
+let siteDirectoryUnsub = null;
+function attachSiteDirectoryListener(){
+  if(siteDirectoryUnsub) return;
+  siteDirectoryUnsub = onValue(ref(db, "siteDirectory"), (snap) => {
+    const val = snap.val();
+    if(!val || Object.keys(val).length === 0){
+      // Nothing saved yet. If this is an admin, seed it from the original
+      // seven so nothing breaks for anyone already using the tool — after
+      // this one-time write, the directory is the source of truth and new
+      // sites can be added from the Admin tab with no code change needed.
+      if(currentProfile && currentProfile.role === "admin"){
+        const seed = {};
+        DEFAULT_SITES.forEach(s => { seed[s.id] = { name: s.name }; });
+        set(ref(db, "siteDirectory"), seed).catch(()=>{});
+      }
+      SITES = [...DEFAULT_SITES];
+    } else {
+      SITES = Object.keys(val)
+        .map(id => ({ id, name: (val[id] && val[id].name) || id }))
+        .sort((a,b)=>a.name.localeCompare(b.name));
+    }
+    onSitesListChanged();
+  });
+}
+function onSitesListChanged(){
+  SITES.forEach(s => ensureSiteListener(s.id));
+  if(!el("app").classList.contains("hidden")){
+    populateSiteSelect();
+    renderOverviewTab();
+    renderActiveTab();
+    if(activeTabName === "admin") loadAdminPanel();
+  }
+}
+function attachAllSiteListeners(){
+  SITES.forEach(s => ensureSiteListener(s.id));
+  attachSiteDirectoryListener();
 }
 function teardownSiteListeners(){
   Object.values(siteListeners).forEach(unsub => { try{ unsub(); }catch(e){} });
   siteListeners = {};
   siteDataCache = {};
+  if(siteDirectoryUnsub){ try{ siteDirectoryUnsub(); }catch(e){} siteDirectoryUnsub = null; }
 }
 function deepMerge(base, override){
   if(Array.isArray(base)) return Array.isArray(override) ? override : base;
@@ -1105,15 +1148,26 @@ function renderHeadcountTrend(container, headcountByMonth){
   ], { height:190, emptyText:"No headcount history yet — once a month is saved, the trend will appear here." });
 }
 
-function renderRevenueTrend(container, financialByMonth){
+function numOrNull(v){ return (v === "" || v === undefined || v === null) ? null : parseFloat(v); }
+
+function renderRevenueTrend(container, financialByMonth, opts={}){
   const keys = monthRangeAsc(12);
-  const numOrNull = (v) => (v === "" || v === undefined || v === null) ? null : parseFloat(v);
   const actual = keys.map(k => ({ label: monthLabelShort(k), value: numOrNull(financialByMonth[k] && financialByMonth[k].netRevenueActual) }));
   const budget = keys.map(k => ({ label: monthLabelShort(k), value: numOrNull(financialByMonth[k] && financialByMonth[k].netRevenueBudget) }));
   renderLineChart(container, [
     { label:"Net Revenue – Actual", color:"#003057", data: actual },
     { label:"Net Revenue – Budget", color:"#C8102E", data: budget }
-  ], { height:190, emptyText:"No financial history yet — once a month is saved, the trend will appear here." });
+  ], { height: opts.height || 190, emptyText:"No financial history yet — once a month is saved, the trend will appear here." });
+}
+
+function renderGrossMarginTrend(container, financialByMonth, opts={}){
+  const keys = monthRangeAsc(12);
+  const actual = keys.map(k => ({ label: monthLabelShort(k), value: numOrNull(financialByMonth[k] && financialByMonth[k].grossMarginActual) }));
+  const budget = keys.map(k => ({ label: monthLabelShort(k), value: numOrNull(financialByMonth[k] && financialByMonth[k].grossMarginBudget) }));
+  renderLineChart(container, [
+    { label:"Gross Margin – Actual", color:"#003057", data: actual },
+    { label:"Gross Margin – Budget", color:"#C8102E", data: budget }
+  ], { height: opts.height || 190, emptyText:"No financial history yet — once a month is saved, the trend will appear here." });
 }
 
 // ---------------------------------------------------------------
@@ -1626,10 +1680,23 @@ function renderFinancialTab(data, editable){
 
   const trendCard = document.createElement("div");
   trendCard.className = "card";
-  const trendH = document.createElement("h3"); trendH.textContent = "Net Revenue Trend (Last 12 Months)"; trendCard.appendChild(trendH);
-  const trendWrap = document.createElement("div"); trendWrap.className = "chart-wrap";
-  trendCard.appendChild(trendWrap);
-  renderRevenueTrend(trendWrap, data.financialByMonth || {});
+  const trendH = document.createElement("h3"); trendH.textContent = "Trends — Last 12 Months"; trendCard.appendChild(trendH);
+
+  const trendGrid = document.createElement("div"); trendGrid.className = "grid-2";
+
+  const revCol = document.createElement("div");
+  const revSub = document.createElement("div"); revSub.className = "subhead"; revSub.style.marginTop = "0"; revSub.textContent = "Net Revenue"; revCol.appendChild(revSub);
+  const trendWrap = document.createElement("div"); trendWrap.className = "chart-wrap"; revCol.appendChild(trendWrap);
+  renderRevenueTrend(trendWrap, data.financialByMonth || {}, { height:150 });
+  trendGrid.appendChild(revCol);
+
+  const gmCol = document.createElement("div");
+  const gmSub = document.createElement("div"); gmSub.className = "subhead"; gmSub.style.marginTop = "0"; gmSub.textContent = "Gross Margin"; gmCol.appendChild(gmSub);
+  const gmTrendWrap = document.createElement("div"); gmTrendWrap.className = "chart-wrap"; gmCol.appendChild(gmTrendWrap);
+  renderGrossMarginTrend(gmTrendWrap, data.financialByMonth || {}, { height:150 });
+  trendGrid.appendChild(gmCol);
+
+  trendCard.appendChild(trendGrid);
   root.appendChild(trendCard);
 
   const card1 = document.createElement("div");
@@ -1732,6 +1799,39 @@ function loadAdminPanel(){
   get(ref(db, "users")).then(snap => {
     const users = snap.val() || {};
     root.innerHTML = "";
+
+    // ---- Manage Sites ----
+    const sitesCard = document.createElement("div");
+    sitesCard.className = "card";
+    sitesCard.innerHTML = `<h3>Manage Sites</h3>`;
+    const sitesList = document.createElement("div");
+    sitesList.className = "muted";
+    sitesList.style.marginBottom = "12px";
+    sitesList.textContent = SITES.length ? SITES.map(s=>s.name).join(" · ") : "No sites yet.";
+    sitesCard.appendChild(sitesList);
+
+    const addSiteRow = document.createElement("div"); addSiteRow.className = "rep-row";
+    const siteNameInput = document.createElement("input");
+    siteNameInput.placeholder = "New site name (e.g. Dallas, TX)";
+    const addSiteBtn = document.createElement("button");
+    addSiteBtn.className = "btn btn-primary btn-sm";
+    addSiteBtn.textContent = "+ Add Site";
+    const submitAddSite = () => {
+      const name = siteNameInput.value.trim();
+      if(!name){ showToast("Enter a site name first", true); return; }
+      const id = slugifySiteName(name);
+      if(!id){ showToast("That name didn't produce a usable site ID — try including a city or state.", true); return; }
+      if(SITES.some(s=>s.id===id)){ showToast("A site with that name already exists.", true); return; }
+      set(ref(db, "siteDirectory/" + id), { name }).then(()=>{
+        showToast("Added " + name);
+        siteNameInput.value = "";
+      }).catch(e=>showToast("Failed: " + e.message, true));
+    };
+    addSiteBtn.onclick = submitAddSite;
+    siteNameInput.onkeydown = (e) => { if(e.key === "Enter") submitAddSite(); };
+    addSiteRow.appendChild(siteNameInput); addSiteRow.appendChild(addSiteBtn);
+    sitesCard.appendChild(addSiteRow);
+    root.appendChild(sitesCard);
 
     const pendingCard = document.createElement("div");
     pendingCard.className = "card";
