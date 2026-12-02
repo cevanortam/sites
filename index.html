@@ -1517,8 +1517,6 @@ function renderOverviewTab(){
   intro.textContent = "Regional roll-up across all sites. This view is read-only — edit a site's own numbers from its Site Information, Financial, or Site Four Square tab.";
   root.appendChild(intro);
 
-  const keys = monthRangeAsc(12);
-
   // ---- Missing information by site ----
   // Always checked against the previous calendar month (not whatever month is
   // picked elsewhere on this page) — the current month is still in progress,
@@ -1593,35 +1591,6 @@ function renderOverviewTab(){
     root.appendChild(missingCard);
   }
 
-  // ---- Regional totals ----
-  const totalsCard = document.createElement("div");
-  totalsCard.className = "card";
-  const th = document.createElement("h3"); th.textContent = "Regional Totals — Last 12 Months"; totalsCard.appendChild(th);
-
-  const totalsGrid = document.createElement("div"); totalsGrid.className = "grid-2";
-
-  const revCol = document.createElement("div");
-  const s1 = document.createElement("div"); s1.className="subhead"; s1.style.marginTop="0"; s1.textContent="Net Revenue (All Sites Combined)"; revCol.appendChild(s1);
-  const revWrap = document.createElement("div"); revWrap.className = "chart-wrap"; revCol.appendChild(revWrap);
-  renderLineChart(revWrap, [
-    { label:"Net Revenue – Actual", color:"#003057", data: keys.map(k=>({label:monthLabelShort(k), value: sumAcrossSites("financialByMonth", k, r => (r && r.netRevenueActual !== "" && r.netRevenueActual != null) ? parseFloat(r.netRevenueActual) : null)})) },
-    { label:"Net Revenue – Budget", color:"#C8102E", data: keys.map(k=>({label:monthLabelShort(k), value: sumAcrossSites("financialByMonth", k, r => (r && r.netRevenueBudget !== "" && r.netRevenueBudget != null) ? parseFloat(r.netRevenueBudget) : null)})) }
-  ], { height:150, emptyText:"No regional financial history yet — once sites start saving months, this will fill in." });
-  totalsGrid.appendChild(revCol);
-
-  const hcCol = document.createElement("div");
-  const s2 = document.createElement("div"); s2.className="subhead"; s2.style.marginTop="0"; s2.textContent="Headcount (All Sites Combined)"; hcCol.appendChild(s2);
-  const hcWrap = document.createElement("div"); hcWrap.className = "chart-wrap"; hcCol.appendChild(hcWrap);
-  renderLineChart(hcWrap, [
-    { label:"Standard Headcount", color:"#003057", data: keys.map(k=>({label:monthLabelShort(k), value: sumAcrossSites("headcountByMonth", k, r => headcountTotalOf({standard:r&&r.standard}, "standard"))})) },
-    { label:"Peak Headcount", color:"#C8102E", data: keys.map(k=>({label:monthLabelShort(k), value: sumAcrossSites("headcountByMonth", k, r => headcountTotalOf({peak:r&&r.peak}, "peak"))})) },
-    { label:"Current Headcount", color:"#1E7A34", data: keys.map(k=>({label:monthLabelShort(k), value: sumAcrossSites("headcountByMonth", k, r => headcountTotalOf({current:r&&r.current}, "current"))})) }
-  ], { height:150, emptyText:"No regional headcount history yet — once sites start saving months, this will fill in." });
-  totalsGrid.appendChild(hcCol);
-
-  totalsCard.appendChild(totalsGrid);
-  root.appendChild(totalsCard);
-
   // ---- Per-site snapshot for the currently selected reporting month ----
   const snapCard = document.createElement("div");
   snapCard.className = "card";
@@ -1668,30 +1637,6 @@ function renderOverviewTab(){
   table.appendChild(tbody);
   snapCard.appendChild(table);
   root.appendChild(snapCard);
-
-  // ---- Per-site trend mini-cards ----
-  const perSiteHeader = document.createElement("h3");
-  perSiteHeader.textContent = "Per-Site Trends — Last 12 Months";
-  perSiteHeader.style.margin = "4px 0 14px 0";
-  perSiteHeader.style.color = "#00204E";
-  root.appendChild(perSiteHeader);
-
-  const perSiteGrid = document.createElement("div");
-  perSiteGrid.className = "grid-2";
-  SITES.forEach(s=>{
-    const d = siteDataCache[s.id] || emptySiteData();
-    const card = document.createElement("div");
-    card.className = "card";
-    const cardH = document.createElement("h3"); cardH.textContent = s.name; card.appendChild(cardH);
-    const sr = document.createElement("div"); sr.className="subhead"; sr.textContent="Net Revenue"; card.appendChild(sr);
-    const revWrap2 = document.createElement("div"); revWrap2.className = "chart-wrap"; card.appendChild(revWrap2);
-    renderRevenueTrend(revWrap2, d.financialByMonth || {});
-    const sh2 = document.createElement("div"); sh2.className="subhead"; sh2.textContent="Headcount"; card.appendChild(sh2);
-    const hcWrap2 = document.createElement("div"); hcWrap2.className = "chart-wrap"; card.appendChild(hcWrap2);
-    renderHeadcountTrend(hcWrap2, d.headcountByMonth || {});
-    perSiteGrid.appendChild(card);
-  });
-  root.appendChild(perSiteGrid);
 }
 
 // ---------------------------------------------------------------
@@ -1968,27 +1913,6 @@ function renderFinancialTab(data, editable){
     ["Revenue $ YTD Variance to Budget", varianceSpan(hasNrYtd, nrYtdVariance)]
   ]));
   root.appendChild(snapGrid);
-
-  const trendCard = document.createElement("div");
-  trendCard.className = "card";
-  const trendH = document.createElement("h3"); trendH.textContent = "Trends — Last 12 Months"; trendCard.appendChild(trendH);
-
-  const trendGrid = document.createElement("div"); trendGrid.className = "grid-2";
-
-  const revCol = document.createElement("div");
-  const revSub = document.createElement("div"); revSub.className = "subhead"; revSub.style.marginTop = "0"; revSub.textContent = "Net Revenue"; revCol.appendChild(revSub);
-  const trendWrap = document.createElement("div"); trendWrap.className = "chart-wrap"; revCol.appendChild(trendWrap);
-  renderRevenueTrend(trendWrap, data.financialByMonth || {}, { height:150 });
-  trendGrid.appendChild(revCol);
-
-  const gmCol = document.createElement("div");
-  const gmSub = document.createElement("div"); gmSub.className = "subhead"; gmSub.style.marginTop = "0"; gmSub.textContent = "Gross Margin"; gmCol.appendChild(gmSub);
-  const gmTrendWrap = document.createElement("div"); gmTrendWrap.className = "chart-wrap"; gmCol.appendChild(gmTrendWrap);
-  renderGrossMarginTrend(gmTrendWrap, data.financialByMonth || {}, { height:150 });
-  trendGrid.appendChild(gmCol);
-
-  trendCard.appendChild(trendGrid);
-  root.appendChild(trendCard);
 
   const card1 = document.createElement("div");
   card1.className = "card";
