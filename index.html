@@ -131,7 +131,7 @@
   .btn-danger{background:var(--red-bg); color:var(--red); border:1px solid #f1c2cb;}
 
   /* ---------- Layout ---------- */
-  main{max-width:1180px; margin:0 auto; padding:24px;}
+  main{max-width:none; width:100%; margin:0 auto; padding:24px 32px; box-sizing:border-box;}
   .hidden{display:none !important;}
 
   /* ---------- Auth screens ---------- */
@@ -1313,6 +1313,13 @@ function formatPercentDisplay(value){
   if(isNaN(n)) return "";
   return n.toLocaleString(undefined, { maximumFractionDigits:2 }) + "%";
 }
+// Renders a $ variance (actual - budget) as a green/red pill, or a dash when
+// neither actual nor budget has been entered yet.
+function varianceSpan(hasVal, variance){
+  return hasVal
+    ? `<span class="variance-box" style="padding:4px 10px;font-size:13px;${variance>=0?'background:var(--green-bg);color:var(--green);':'background:var(--red-bg);color:var(--red);'}">${(variance>=0?'+':'')+variance.toLocaleString(undefined,{style:'currency',currency:'USD',maximumFractionDigits:0})}</span>`
+    : '<span class="muted">—</span>';
+}
 // A number field that displays with a $ sign + comma separators (or a %
 // sign) when not focused, but shows the plain digits while being edited so
 // typing isn't fighting the formatting. Stores a plain numeric string.
@@ -1592,11 +1599,6 @@ function renderOverviewTab(){
   const table = document.createElement("table"); table.className = "admin-table";
   table.innerHTML = `<thead><tr><th>Site</th><th>Net Revenue Variance To Budget</th><th>Gross Margin %</th><th>YTD Gross Margin Variance To Budget</th><th>YTD Gross Margin %</th><th>Standard Headcount</th><th>Peak Headcount</th><th>Days w/o Incident</th></tr></thead>`;
   const tbody = document.createElement("tbody");
-  function varianceSpan(hasVal, variance){
-    return hasVal
-      ? `<span class="variance-box" style="padding:4px 10px;font-size:13px;${variance>=0?'background:var(--green-bg);color:var(--green);':'background:var(--red-bg);color:var(--red);'}">${(variance>=0?'+':'')+variance.toLocaleString(undefined,{style:'currency',currency:'USD',maximumFractionDigits:0})}</span>`
-      : '<span class="muted">—</span>';
-  }
   SITES.forEach(s=>{
     const d = siteDataCache[s.id] || emptySiteData();
     const fin = deepMerge(emptyFinancialRecord(), (d.financialByMonth||{})[selectedMonthKey] || {});
@@ -1850,6 +1852,10 @@ function renderFinancialTab(data, editable){
   const snapH = document.createElement("h3"); snapH.textContent = "Snapshot — " + monthLabel(prevKey); snapCard.appendChild(snapH);
   const dash = (v, fmt) => (v !== "" && v !== null && v !== undefined) ? fmt(v) : '<span class="muted">—</span>';
   const snapTable = document.createElement("table"); snapTable.className = "admin-table";
+  const hasGm = prevFin.grossMarginActual !== "" || prevFin.grossMarginBudget !== "";
+  const gmVariance = (parseFloat(prevFin.grossMarginActual)||0) - (parseFloat(prevFin.grossMarginBudget)||0);
+  const hasNr = prevFin.netRevenueActual !== "" || prevFin.netRevenueBudget !== "";
+  const nrVariance = (parseFloat(prevFin.netRevenueActual)||0) - (parseFloat(prevFin.netRevenueBudget)||0);
   snapTable.innerHTML = `
     <thead><tr>
       <th>Month</th>
@@ -1857,10 +1863,12 @@ function renderFinancialTab(data, editable){
       <th>Gross Margin % Budgeted</th>
       <th>Gross Margin $</th>
       <th>Gross Margin $ Budgeted</th>
+      <th>Gross Margin $ Variance To Budget</th>
       <th>Gross Margin $ YTD</th>
       <th>Gross Margin $ YTD Budgeted</th>
       <th>Net Revenue $</th>
       <th>Net Revenue $ Budgeted</th>
+      <th>Net Revenue $ Variance To Budget</th>
     </tr></thead>
     <tbody><tr>
       <td><strong>${monthLabel(prevKey)}</strong></td>
@@ -1868,10 +1876,12 @@ function renderFinancialTab(data, editable){
       <td>${dash(prevFin.grossMarginPercentBudget, formatPercentDisplay)}</td>
       <td>${dash(prevFin.grossMarginActual, formatCurrencyDisplay)}</td>
       <td>${dash(prevFin.grossMarginBudget, formatCurrencyDisplay)}</td>
+      <td>${varianceSpan(hasGm, gmVariance)}</td>
       <td>${dash(prevFin.ytdGrossMarginActual, formatCurrencyDisplay)}</td>
       <td>${dash(prevFin.ytdGrossMarginBudget, formatCurrencyDisplay)}</td>
       <td>${dash(prevFin.netRevenueActual, formatCurrencyDisplay)}</td>
       <td>${dash(prevFin.netRevenueBudget, formatCurrencyDisplay)}</td>
+      <td>${varianceSpan(hasNr, nrVariance)}</td>
     </tr></tbody>
   `;
   snapCard.appendChild(snapTable);
