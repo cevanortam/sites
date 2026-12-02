@@ -615,6 +615,9 @@ let siteListeners = {};      // siteId -> unsubscribe fn
 let selectedMonthKey = previousMonthKey();
 // When true, an admin is browsing the tool as a regular (non-admin) user would see it.
 let previewingAsVisitor = false;
+// Whether the admin-only "Missing Information by Site" list is expanded.
+// Collapsed by default so it doesn't dominate the Overview page.
+let missingInfoExpanded = false;
 // When true, the signup flow is explicitly driving which screen is shown and
 // onAuthStateChanged's own routing should stand aside.
 let suppressAutoRoute = false;
@@ -915,7 +918,7 @@ function emptyHeadcountRecord(){
 function emptyFinancialRecord(){
   return {
     netRevenueActual:"", netRevenueBudget:"",
-    grossMarginActual:"", grossMarginBudget:"", grossMarginPercent:"",
+    grossMarginActual:"", grossMarginBudget:"", grossMarginPercent:"", grossMarginPercentBudget:"",
     ytdGrossMarginActual:"", ytdGrossMarginBudget:"", ytdGrossMarginPercent:"",
     keyFactors: [], strengths: [], opportunities: [], actions: []
   };
@@ -1476,46 +1479,74 @@ function renderOverviewTab(){
   // picked elsewhere on this page) — the current month is still in progress,
   // so it isn't fair to flag it as missing yet.
   const missingMonthKey = previousMonthKey();
-  const missingCard = document.createElement("div");
-  missingCard.className = "card";
-  const missingHeaderRow = document.createElement("div");
-  missingHeaderRow.style.display = "flex"; missingHeaderRow.style.justifyContent = "space-between";
-  missingHeaderRow.style.alignItems = "center"; missingHeaderRow.style.flexWrap = "wrap"; missingHeaderRow.style.gap = "10px";
-  const mh = document.createElement("h3"); mh.style.margin = "0"; mh.style.border = "none"; mh.style.padding = "0";
-  mh.textContent = "Missing Information by Site"; missingHeaderRow.appendChild(mh);
-  missingCard.appendChild(missingHeaderRow);
-  const missingSub = document.createElement("div");
-  missingSub.className = "muted"; missingSub.style.margin = "4px 0 14px 0";
-  missingSub.textContent = "What's left to fill in for " + monthLabelShort(missingMonthKey) + " (the most recently completed reporting month). One-time Site Information fields are flagged until entered at all.";
-  missingCard.appendChild(missingSub);
+  const isAdminView = !!currentProfile && currentProfile.role === "admin" && !previewingAsVisitor;
+  // Site users (and admins previewing as a visitor) only see their own site's
+  // gaps — not the whole region's.
+  const missingSites = isAdminView ? SITES : SITES.filter(s => currentProfile && s.id === currentProfile.site);
 
-  SITES.forEach(s=>{
-    const missing = getMissingItemsForSite(s.id, missingMonthKey);
-    const row = document.createElement("div");
-    row.style.padding = "10px 0";
-    row.style.borderBottom = "1px solid var(--border)";
-    const nameLine = document.createElement("div");
-    nameLine.style.fontWeight = "600"; nameLine.style.marginBottom = "6px";
-    nameLine.textContent = s.name;
-    row.appendChild(nameLine);
-    if(missing.length === 0){
-      const ok = document.createElement("div");
-      ok.className = "missing-complete";
-      ok.textContent = "✓ All information up to date";
-      row.appendChild(ok);
-    } else {
-      const chipWrap = document.createElement("div");
-      missing.forEach(item=>{
-        const chip = document.createElement("span");
-        chip.className = "missing-chip";
-        chip.textContent = item;
-        chipWrap.appendChild(chip);
-      });
-      row.appendChild(chipWrap);
+  if(missingSites.length > 0){
+    const missingCard = document.createElement("div");
+    missingCard.className = "card";
+    const missingHeaderRow = document.createElement("div");
+    missingHeaderRow.style.display = "flex"; missingHeaderRow.style.justifyContent = "space-between";
+    missingHeaderRow.style.alignItems = "center"; missingHeaderRow.style.flexWrap = "wrap"; missingHeaderRow.style.gap = "10px";
+    const mh = document.createElement("h3"); mh.style.margin = "0"; mh.style.border = "none"; mh.style.padding = "0";
+    mh.textContent = isAdminView ? "Missing Information by Site" : "Missing Information";
+    missingHeaderRow.appendChild(mh);
+
+    const missingCounts = missingSites.map(s => ({ site:s, missing: getMissingItemsForSite(s.id, missingMonthKey) }));
+    const incompleteCount = missingCounts.filter(x => x.missing.length > 0).length;
+
+    if(isAdminView){
+      const toggleBtn = document.createElement("button");
+      toggleBtn.className = "btn btn-secondary btn-sm";
+      toggleBtn.textContent = missingInfoExpanded ? "Hide ▲" : "Show " + (incompleteCount > 0 ? "(" + incompleteCount + " site" + (incompleteCount===1?"":"s") + ") " : "") + "▼";
+      toggleBtn.onclick = () => { missingInfoExpanded = !missingInfoExpanded; renderOverviewTab(); };
+      missingHeaderRow.appendChild(toggleBtn);
     }
-    missingCard.appendChild(row);
-  });
-  root.appendChild(missingCard);
+    missingCard.appendChild(missingHeaderRow);
+
+    const missingSub = document.createElement("div");
+    missingSub.className = "muted"; missingSub.style.margin = "4px 0 14px 0";
+    missingSub.textContent = (incompleteCount === 0
+      ? "Everything is up to date"
+      : incompleteCount + " of " + missingSites.length + " site" + (missingSites.length===1?"":"s") + " " + (incompleteCount===1?"has":"have") + " missing information")
+      + " for " + monthLabelShort(missingMonthKey) + " (the most recently completed reporting month).";
+    missingCard.appendChild(missingSub);
+
+    if(isAdminView && !missingInfoExpanded){
+      // Collapsed: just the summary line above, no per-site detail.
+    } else {
+      missingCounts.forEach(({site:s, missing})=>{
+        const row = document.createElement("div");
+        row.style.padding = "10px 0";
+        row.style.borderBottom = "1px solid var(--border)";
+        if(isAdminView){
+          const nameLine = document.createElement("div");
+          nameLine.style.fontWeight = "600"; nameLine.style.marginBottom = "6px";
+          nameLine.textContent = s.name;
+          row.appendChild(nameLine);
+        }
+        if(missing.length === 0){
+          const ok = document.createElement("div");
+          ok.className = "missing-complete";
+          ok.textContent = "✓ All information up to date";
+          row.appendChild(ok);
+        } else {
+          const chipWrap = document.createElement("div");
+          missing.forEach(item=>{
+            const chip = document.createElement("span");
+            chip.className = "missing-chip";
+            chip.textContent = item;
+            chipWrap.appendChild(chip);
+          });
+          row.appendChild(chipWrap);
+        }
+        missingCard.appendChild(row);
+      });
+    }
+    root.appendChild(missingCard);
+  }
 
   // ---- Regional totals ----
   const totalsCard = document.createElement("div");
@@ -1559,7 +1590,7 @@ function renderOverviewTab(){
   snapCard.appendChild(divider);
 
   const table = document.createElement("table"); table.className = "admin-table";
-  table.innerHTML = `<thead><tr><th>Site</th><th>Net Revenue Variance</th><th>Gross Margin %</th><th>YTD Gross Margin Variance</th><th>YTD Gross Margin %</th><th>Standard Headcount</th><th>Peak Headcount</th><th>Days w/o Incident</th></tr></thead>`;
+  table.innerHTML = `<thead><tr><th>Site</th><th>Net Revenue Variance To Budget</th><th>Gross Margin %</th><th>YTD Gross Margin Variance To Budget</th><th>YTD Gross Margin %</th><th>Standard Headcount</th><th>Peak Headcount</th><th>Days w/o Incident</th></tr></thead>`;
   const tbody = document.createElement("tbody");
   function varianceSpan(hasVal, variance){
     return hasVal
@@ -1810,6 +1841,42 @@ function renderFinancialTab(data, editable){
   monthRow.appendChild(buildMonthSelector());
   root.appendChild(monthRow);
 
+  // ---- Previous-month snapshot (always the most recently completed month,
+  // regardless of whatever reporting month is picked above) ----
+  const prevKey = previousMonthKey();
+  const prevFin = deepMerge(emptyFinancialRecord(), (data.financialByMonth||{})[prevKey] || {});
+  const snapCard = document.createElement("div");
+  snapCard.className = "card";
+  const snapH = document.createElement("h3"); snapH.textContent = "Snapshot — " + monthLabel(prevKey); snapCard.appendChild(snapH);
+  const dash = (v, fmt) => (v !== "" && v !== null && v !== undefined) ? fmt(v) : '<span class="muted">—</span>';
+  const snapTable = document.createElement("table"); snapTable.className = "admin-table";
+  snapTable.innerHTML = `
+    <thead><tr>
+      <th>Month</th>
+      <th>Gross Margin %</th>
+      <th>Gross Margin % Budgeted</th>
+      <th>Gross Margin $</th>
+      <th>Gross Margin $ Budgeted</th>
+      <th>Gross Margin $ YTD</th>
+      <th>Gross Margin $ YTD Budgeted</th>
+      <th>Net Revenue $</th>
+      <th>Net Revenue $ Budgeted</th>
+    </tr></thead>
+    <tbody><tr>
+      <td><strong>${monthLabel(prevKey)}</strong></td>
+      <td>${dash(prevFin.grossMarginPercent, formatPercentDisplay)}</td>
+      <td>${dash(prevFin.grossMarginPercentBudget, formatPercentDisplay)}</td>
+      <td>${dash(prevFin.grossMarginActual, formatCurrencyDisplay)}</td>
+      <td>${dash(prevFin.grossMarginBudget, formatCurrencyDisplay)}</td>
+      <td>${dash(prevFin.ytdGrossMarginActual, formatCurrencyDisplay)}</td>
+      <td>${dash(prevFin.ytdGrossMarginBudget, formatCurrencyDisplay)}</td>
+      <td>${dash(prevFin.netRevenueActual, formatCurrencyDisplay)}</td>
+      <td>${dash(prevFin.netRevenueBudget, formatCurrencyDisplay)}</td>
+    </tr></tbody>
+  `;
+  snapCard.appendChild(snapTable);
+  root.appendChild(snapCard);
+
   const trendCard = document.createElement("div");
   trendCard.className = "card";
   const trendH = document.createElement("h3"); trendH.textContent = "Trends — Last 12 Months"; trendCard.appendChild(trendH);
@@ -1854,10 +1921,11 @@ function renderFinancialTab(data, editable){
   const card2 = document.createElement("div");
   card2.className = "card";
   card2.innerHTML = `<h3>Gross Margin</h3>`;
-  const g2 = document.createElement("div"); g2.className = "grid-3";
+  const g2 = document.createElement("div"); g2.className = "grid-4";
   g2.appendChild(fieldFormattedNumber("Gross Margin ($)", fin.grossMarginActual, v=>debouncedSave("gma"+selectedMonthKey,finPath+"grossMarginActual",v), editable, formatCurrencyDisplay));
   g2.appendChild(fieldFormattedNumber("Gross Margin Budget ($)", fin.grossMarginBudget, v=>debouncedSave("gmb"+selectedMonthKey,finPath+"grossMarginBudget",v), editable, formatCurrencyDisplay));
   g2.appendChild(fieldFormattedNumber("Gross Margin (%)", fin.grossMarginPercent, v=>debouncedSave("gmp"+selectedMonthKey,finPath+"grossMarginPercent",v), editable, formatPercentDisplay));
+  g2.appendChild(fieldFormattedNumber("Gross Margin Budget (%)", fin.grossMarginPercentBudget, v=>debouncedSave("gmpb"+selectedMonthKey,finPath+"grossMarginPercentBudget",v), editable, formatPercentDisplay));
   card2.appendChild(g2);
   root.appendChild(card2);
 
